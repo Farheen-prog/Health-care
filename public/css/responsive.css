@@ -1,0 +1,657 @@
+/* ===================================
+   RESPONSIVE DESIGN
+   Mobile-First Approach with Modern CSS3
+   =================================== */
+
+/* Mobile Screens (Up to 640px) */
+@media screen and (max-width: 640px) {
+    :root {
+        --font-size-4xl: 2rem;
+        --font-size-3xl: 1.75rem;
+    }
+
+    .container {
+        padding: 0 var(--spacing-md);
+    }
+
+    /* Navigation Mobile */
+    .navbar .container {
+        flex-wrap: wrap;
+    }
+
+    .mobile-menu-btn {
+        display: flex;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .mobile-menu-btn .hamburger-line {
+        background: #ffffff;
+    }
+
+    .nav-menu {
+        display: none !important;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: linear-gradient(135deg, rgba(17, 24, 39, 0.98) 0%, rgba(31, 41, 55, 0.98) 100%);
+        backdrop-filter: blur(20px);
+        flex-direction: column !important;
+        padding: var(--spacing-lg);
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+        border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+        gap: var(--spacing-xs);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-top: none;
+    }
+
+    .nav-menu.active {
+        display: flex !important;
+        animation: slideDown 0.3s ease-out;
+    }
+
+    @keyframes slideDown {
+        from { 
+            opacity: 0; 
+            transform: translateY(-10px); 
+        }
+        to { 
+            opacity: 1; 
+            transform: translateY(0); 
+        }
+    }
+
+    .nav-menu li {
+        width: 100%;
+    }
+
+    .nav-link {
+        width: 100%;
+        justify-content: center;
+        padding: var(--spacing-md);
+        border-radius: var(--radius-lg);
+    }
+
+    .nav-icons {
+        gap: var(--spacing-sm);
+    }
+
+    /* Hero Mobile */
+    .hero-section {
+        padding: var(--spacing-2xl) 0;
+        min-height: auto;
+    }
+
+    .hero-container {
+        grid-template-columns: 1fr;
+        gap: var(--spacing-2xl);
+    }
+
+    .hero-content {
+        text-align: center;
+        max-width: 100%;
+    }
+
+    .hero-title {
+        font-size: var(--font-size-3xl);
+    }
+
+    .hero-subtitle {
+        font-size: var(--font-size-md);
+        max-width: 100%;
+    }
+
+    .hero-buttons {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .hero-buttons .btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .hero-stats {
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: var(--spacing-lg);
+    }
+
+    .stat-divider {
+        display: none;
+    }
+
+    .stat-item {
+        text-align: center;
+    }
+
+    .hero-features {
+        grid-template-columns: 1fr;
+        gap: var(--spacing-md);
+    }
+
+    .feature-card {
+        padding: var(--spacing-lg);
+    }
+
+    /* Section Mobile */
+    .section {
+        padding: var(--spacing-2xl) 0;
+    }
+
+    .section-header {
+        margin-bottom: var(--spacing-xl);
+    }
+
+    .section-title {
+        font-size: var(--font-size-2xl);
+    }
+
+    .section-description {
+        font-size: var(--font-size-md);
+    }
+
+    /* Tabs Mobile */
+    .modern-tabs {
+        flex-wrap: nowrap;
+        padding: var(--spacing-xs);
+    }
+
+    .modern-tabs .tab-btn {
+        padding: var(--spacing-sm) var(--spacing-md);
+        font-size: var(--font-size-sm);
+        flex: 1;
+        justify-content: center;
+    }
+
+    .modern-tabs .tab-btn svg {
+        display: none;
+    }
+
+    /* Appointment Cards Mobile */
+    .appointment-card.modern-card {
+        padding: var(--spacing-lg);
+    }
+
+    .appointment-header {
+        flex-wrap: wrap;
+        gap: var(--spacing-md);
+    }
+
+    .appointment-status {
+        width: 100%;
+        justify-content: center;
+        margin-top: var(--spacing-sm);
+    }
+
+    .appointment-details {
+        grid-template-columns: 1fr;
+    }
+
+    .appointment-actions {
+        flex-direction: column;
+    }
+
+    .appointment-actions .btn {
+        width: 100%;
+    }
+
+    /* Search Filter Mobile */
+    .search-filter-container {
+        flex-direction: column;
+    }
+
+    .filter-group {
+        width: 100%;
+    }
+
+    .filter-select.modern-select {
+        width: 100%;
+        min-width: auto;
+    }
+
+    /* Doctors Grid Mobile */
+    .doctors-grid {
+        grid-template-columns: 1fr;
+        gap: var(--spacing-lg);
+    }
+
+    /* Medical Records Mobile */
+    .medical-records {
+        grid-template-columns: 1fr;
+        gap: var(--spacing-lg);
+    }
+
+    /* Account Mobile */
+    .account-container {
+        grid-template-columns: 1fr;
+        gap: var(--spacing-lg);
+    }
+
+    /* Form Mobile */
+    .form-row {
+        grid-template-columns: 1fr;
+        gap: var(--spacing-md);
+    }
+
+    /* Modal Mobile */
+    .modal-content {
+        width: 100%;
+        max-width: 100%;
+        padding: var(--spacing-lg);
+        border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+        max-height: 90vh;
+    }
+
+    .modal.active {
+        align-items: flex-end;
+    }
+
+    .modal-actions {
+        flex-direction: column-reverse;
+    }
+
+    .modal-actions .btn {
+        width: 100%;
+    }
+
+    /* Toast Mobile */
+    .toast {
+        bottom: var(--spacing-md);
+        right: var(--spacing-md);
+        left: var(--spacing-md);
+        min-width: auto;
+    }
+
+    /* Tables Mobile */
+    .records-table {
+        font-size: var(--font-size-xs);
+    }
+
+    .records-table th,
+    .records-table td {
+        padding: var(--spacing-sm);
+    }
+
+    /* Upload Area Mobile */
+    .uploaded-files {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* Tablet Screens (641px to 1024px) */
+@media screen and (min-width: 641px) and (max-width: 1024px) {
+    .container {
+        padding: 0 var(--spacing-lg);
+    }
+
+    /* Hero Tablet */
+    .hero-container {
+        grid-template-columns: 1fr;
+        text-align: center;
+    }
+
+    .hero-content {
+        max-width: 100%;
+    }
+
+    .hero-buttons {
+        justify-content: center;
+    }
+
+    .hero-stats {
+        justify-content: center;
+    }
+
+    .hero-features {
+        grid-template-columns: repeat(2, 1fr);
+        gap: var(--spacing-md);
+    }
+
+    /* Search Filter Tablet */
+    .search-filter-container {
+        flex-direction: row;
+    }
+
+    /* Grids Tablet */
+    .doctors-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .medical-records {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .account-container {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* Large Desktop Screens (1025px+) */
+@media screen and (min-width: 1025px) {
+    .container {
+        padding: 0 var(--spacing-xl);
+    }
+
+    .hero-container {
+        gap: var(--spacing-3xl);
+    }
+
+    .hero-features {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .doctors-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .doctors-grid:has(.doctor-card:nth-child(4)) {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+/* Extra Large Screens (1440px+) */
+@media screen and (min-width: 1440px) {
+    .container {
+        max-width: 1400px;
+    }
+
+    :root {
+        --font-size-5xl: 3.5rem;
+        --font-size-4xl: 3rem;
+    }
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+
+    .floating-shape {
+        animation: none;
+    }
+
+    .btn-glow {
+        animation: none;
+    }
+
+    .pulse-animation {
+        animation: none;
+    }
+
+    html {
+        scroll-behavior: auto;
+    }
+}
+
+/* High Contrast Mode */
+@media (prefers-contrast: high) {
+    :root {
+        --primary-color: #008060;
+        --secondary-color: #0052CC;
+        --danger-color: #CC0000;
+    }
+
+    .btn-primary {
+        border: 2px solid var(--dark-text);
+    }
+
+    .glass-effect,
+    .glass-card {
+        background: var(--white);
+        border: 2px solid var(--dark-text);
+    }
+}
+
+/* Touch Device Optimizations */
+@media (hover: none) and (pointer: coarse) {
+    .btn {
+        min-height: 48px;
+        min-width: 48px;
+    }
+
+    .nav-link {
+        min-height: 44px;
+    }
+
+    .icon-btn {
+        min-width: 48px;
+        min-height: 48px;
+    }
+
+    .doctor-card:hover,
+    .appointment-card.modern-card:hover,
+    .feature-card:hover {
+        transform: none;
+    }
+}
+
+/* Landscape Mobile */
+@media screen and (max-width: 896px) and (orientation: landscape) {
+    .hero-section {
+        min-height: auto;
+        padding: var(--spacing-xl) 0;
+    }
+
+    .hero-container {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .hero-features {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .modal.active {
+        align-items: center;
+    }
+
+    .modal-content {
+        border-radius: var(--radius-xl);
+        max-height: 80vh;
+    }
+}
+
+/* Safe Area Insets for Notched Devices */
+@supports (padding: max(0px)) {
+    .navbar {
+        padding-left: max(var(--spacing-md), env(safe-area-inset-left));
+        padding-right: max(var(--spacing-md), env(safe-area-inset-right));
+    }
+
+    .modal-content {
+        padding-bottom: max(var(--spacing-lg), env(safe-area-inset-bottom));
+    }
+
+    .toast {
+        bottom: max(var(--spacing-xl), env(safe-area-inset-bottom));
+    }
+}
+    }
+
+    .form-row {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .modal-content {
+        width: 80%;
+        max-width: 600px;
+    }
+
+    .appointment-actions {
+        flex-wrap: wrap;
+    }
+
+    .records-table {
+        font-size: var(--font-size-sm);
+    }
+}
+
+/* Large Screens (1025px and above) */
+@media screen and (min-width: 1025px) {
+    /* Desktop optimizations */
+}
+
+/* High Resolution Displays */
+@media (min-resolution: 2dppx) {
+    body {
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+}
+
+/* Touch Devices */
+@media (hover: none) and (pointer: coarse) {
+    .btn:active {
+        transform: scale(0.98);
+    }
+
+    .doctor-card:active {
+        box-shadow: var(--shadow-lg);
+    }
+}
+
+/* Landscape Orientation */
+@media screen and (max-height: 600px) {
+    .section {
+        padding: var(--spacing-lg) 0;
+    }
+
+    .modal-content {
+        max-height: 90vh;
+    }
+
+    .hero-section {
+        padding: var(--spacing-lg) 0;
+    }
+
+    .hero-features {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* Portrait Orientation */
+@media screen and (max-width: 600px) and (orientation: portrait) {
+    .hero-buttons {
+        flex-direction: column;
+    }
+
+    .hero-buttons .btn {
+        width: 100%;
+    }
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* Dark Mode Enhancements */
+@media (prefers-color-scheme: dark) {
+    .doctor-card {
+        background-color: var(--white);
+        border-color: #444;
+    }
+
+    .modal-content {
+        background-color: var(--white);
+    }
+
+    input[type="checkbox"],
+    input[type="radio"] {
+        accent-color: var(--primary-color);
+    }
+}
+
+/* Print Media */
+@page {
+    margin: 1cm;
+}
+
+@media print {
+    body {
+        background: white;
+        color: black;
+    }
+
+    a {
+        color: #0066cc;
+        text-decoration: underline;
+    }
+
+    .appointment-card,
+    .record-card {
+        page-break-inside: avoid;
+        border: 1px solid #ccc;
+        margin-bottom: 1cm;
+    }
+}
+
+/* Ensure images are responsive */
+img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+}
+
+/* Prevent horizontal scrolling */
+body, html {
+    overflow-x: hidden;
+    max-width: 100vw;
+}
+
+/* Ensure tables are responsive */
+.records-table {
+    overflow-x: auto;
+    display: block;
+}
+
+@media (max-width: 640px) {
+    .records-table {
+        font-size: var(--font-size-sm);
+    }
+
+    .records-table thead {
+        display: none;
+    }
+
+    .records-table,
+    .records-table tbody,
+    .records-table tr,
+    .records-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .records-table tr {
+        margin-bottom: var(--spacing-lg);
+        border: 1px solid var(--light-bg);
+        border-radius: var(--border-radius-md);
+        padding: var(--spacing-md);
+    }
+
+    .records-table td {
+        padding: var(--spacing-sm) 0;
+        text-align: right;
+        padding-left: 50%;
+        position: relative;
+    }
+
+    .records-table td::before {
+        content: attr(data-label);
+        position: absolute;
+        left: var(--spacing-md);
+        font-weight: 600;
+        text-align: left;
+    }
+}

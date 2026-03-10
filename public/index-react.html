@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Healthcare Scheduler - Book appointments with top doctors seamlessly">
+    <meta name="theme-color" content="#10b981">
+    <title>Healthcare Scheduler - Book Your Appointments</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- React CDN -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    
+    <link rel="stylesheet" href="css/react-styles.css">
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Animation Hook
+        const useIntersectionObserver = (options = {}) => {
+            const ref = useRef(null);
+            const [isVisible, setIsVisible] = useState(false);
+
+            useEffect(() => {
+                const observer = new IntersectionObserver(([entry]) => {
+                    if (entry.isIntersecting) {
+                        setIsVisible(true);
+                    }
+                }, { threshold: 0.1, ...options });
+
+                if (ref.current) observer.observe(ref.current);
+                return () => observer.disconnect();
+            }, []);
+
+            return [ref, isVisible];
+        };
+
+        // Icons Component
+        const Icon = ({ name, size = 24, className = "" }) => {
+            const iconRef = useRef(null);
+            useEffect(() => {
+                if (iconRef.current) {
+                    iconRef.current.innerHTML = "";
+                    const icon = lucide.createElement(lucide.icons[name]);
+                    iconRef.current.appendChild(icon);
+                }
+            }, [name]);
+            return <span ref={iconRef} className={`icon ${className}`} style={{ width: size, height: size }} />;
+        };
+
+        // Header Component
+        const Header = () => {
+            const [isScrolled, setIsScrolled] = useState(false);
+            const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+            const [notificationCount] = useState(3);
+
+            useEffect(() => {
+                const handleScroll = () => setIsScrolled(window.scrollY > 50);
+                window.addEventListener('scroll', handleScroll);
+                return () => window.removeEventListener('scroll', handleScroll);
+            }, []);
+
+            return (
+                <header className={`header ${isScrolled ? 'scrolled' : ''}`}>
+                    <div className="header-container">
+                        <a href="#" className="logo">
+                            <div className="logo-icon">
+                                <Icon name="Heart" size={24} />
+                            </div>
+                            <span className="logo-text">HealthCare</span>
+                        </a>
+
+                        <nav className={`nav ${isMobileMenuOpen ? 'open' : ''}`}>
+                            <ul className="nav-list">
+                                {['Home', 'Appointments', 'Doctors', 'Services', 'Contact'].map((item, i) => (
+                                    <li key={item} className="nav-item" style={{ animationDelay: `${i * 0.1}s` }}>
+                                        <a href={`#${item.toLowerCase()}`} className="nav-link">{item}</a>
+                                    </li>
+                                ))}
+                            </ul>
+                        </nav>
+
+                        <div className="header-actions">
+                            <button className="icon-btn notification-btn">
+                                <Icon name="Bell" size={20} />
+                                {notificationCount > 0 && (
+                                    <span className="notification-badge">{notificationCount}</span>
+                                )}
+                            </button>
+                            <button className="icon-btn">
+                                <Icon name="User" size={20} />
+                            </button>
+                            <button 
+                                className="mobile-menu-btn"
+                                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                            >
+                                <Icon name={isMobileMenuOpen ? "X" : "Menu"} size={24} />
+                            </button>
+                        </div>
+                    </div>
+                </header>
+            );
+        };
+
+        // Hero Component
+        const Hero = () => {
+            const [ref, isVisible] = useIntersectionObserver();
+            const stats = [
+                { icon: "Users", value: "50K+", label: "Happy Patients" },
+                { icon: "Award", value: "200+", label: "Expert Doctors" },
+                { icon: "Clock", value: "24/7", label: "Support" },
+                { icon: "Star", value: "4.9", label: "Rating" }
+            ];
+
+            return (
+                <section id="home" className="hero" ref={ref}>
+                    <div className="hero-bg">
+                        <div className="gradient-orb orb-1"></div>
+                        <div className="gradient-orb orb-2"></div>
+                        <div className="gradient-orb orb-3"></div>
+                    </div>
+                    
+                    <div className={`hero-content ${isVisible ? 'animate-in' : ''}`}>
+                        <div className="hero-text">
+                            <div className="hero-badge">
+                                <Icon name="Sparkles" size={16} />
+                                <span>#1 Healthcare Platform</span>
+                            </div>
+                            <h1 className="hero-title">
+                                Your Health, <span className="gradient-text">Our Priority</span>
+                            </h1>
+                            <p className="hero-description">
+                                Experience world-class healthcare with our network of 200+ expert doctors. 
+                                Book appointments instantly and get the care you deserve.
+                            </p>
+                            <div className="hero-buttons">
+                                <button className="btn btn-primary">
+                                    <Icon name="Calendar" size={20} />
+                                    <span>Book Appointment</span>
+                                </button>
+                                <button className="btn btn-secondary">
+                                    <Icon name="Play" size={20} />
+                                    <span>Watch Demo</span>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div className="hero-visual">
+                            <div className="hero-card main-card">
+                                <div className="doctor-preview">
+                                    <div className="doctor-avatar">
+                                        <img src="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=150&h=150&fit=crop" alt="Doctor" />
+                                    </div>
+                                    <div className="doctor-info">
+                                        <h3>Dr. Sarah Wilson</h3>
+                                        <p>Cardiologist</p>
+                                        <div className="rating">
+                                            <Icon name="Star" size={14} />
+                                            <span>4.9 (2.5k reviews)</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="appointment-preview">
+                                    <div className="time-slot active">
+                                        <Icon name="Clock" size={14} />
+                                        <span>10:00 AM</span>
+                                    </div>
+                                    <div className="time-slot">
+                                        <Icon name="Clock" size={14} />
+                                        <span>11:30 AM</span>
+                                    </div>
+                                    <div className="time-slot">
+                                        <Icon name="Clock" size={14} />
+                                        <span>2:00 PM</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div className="floating-card card-stats">
+                                <Icon name="TrendingUp" size={20} />
+                                <div>
+                                    <span className="stat-value">+28%</span>
+                                    <span className="stat-label">Health Score</span>
+                                </div>
+                            </div>
+                            
+                            <div className="floating-card card-appointment">
+                                <Icon name="Check" size={20} />
+                                <span>Appointment Confirmed!</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div className={`hero-stats ${isVisible ? 'animate-in' : ''}`}>
+                        {stats.map((stat, i) => (
+                            <div key={stat.label} className="stat-card" style={{ animationDelay: `${0.2 + i * 0.1}s` }}>
+                                <div className="stat-icon">
+                                    <Icon name={stat.icon} size={24} />
+                                </div>
+                                <div className="stat-content">
+                                    <span className="stat-value">{stat.value}</span>
+                                    <span className="stat-label">{stat.label}</span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+            );
+        };
+
+        // Appointments Component
+        const Appointments = () => {
+            const [ref, isVisible] = useIntersectionObserver();
+            const [activeTab, setActiveTab] = useState('upcoming');
+            
+            const appointments = {
+                upcoming: [
+                    { id: 1, doctor: "Dr. Michael Chen", specialty: "General Medicine", date: "Mar 15, 2026", time: "10:00 AM", status: "confirmed", avatar: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=60&h=60&fit=crop" },
+                    { id: 2, doctor: "Dr. Emily Parker", specialty: "Dermatology", date: "Mar 18, 2026", time: "2:30 PM", status: "pending", avatar: "https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=60&h=60&fit=crop" },
+                    { id: 3, doctor: "Dr. James Wilson", specialty: "Orthopedics", date: "Mar 22, 2026", time: "11:00 AM", status: "confirmed", avatar: "https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=60&h=60&fit=crop" }
+                ],
+                past: [
+                    { id: 4, doctor: "Dr. Lisa Anderson", specialty: "Pediatrics", date: "Feb 28, 2026", time: "9:00 AM", status: "completed", avatar: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=60&h=60&fit=crop" },
+                    { id: 5, doctor: "Dr. Robert Kim", specialty: "Cardiology", date: "Feb 15, 2026", time: "3:00 PM", status: "completed", avatar: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=60&h=60&fit=crop" }
+                ]
+            };
+
+            const getStatusColor = (status) => {
+                const colors = { confirmed: '#10b981', pending: '#f59e0b', completed: '#6366f1' };
+                return colors[status] || '#64748b';
+            };
+
+            return (
+                <section id="appointments" className="appointments-section" ref={ref}>
+                    <div className={`section-container ${isVisible ? 'animate-in' : ''}`}>
+                        <div className="section-header">
+                            <div className="section-badge">
+                                <Icon name="Calendar" size={16} />
+                                <span>Appointments</span>
+                            </div>
+                            <h2 className="section-title">Manage Your <span className="gradient-text">Appointments</span></h2>
+                            <p className="section-description">
+                                Keep track of all your healthcare appointments in one place
+                            </p>
+                        </div>
+
+                        <div className="tabs">
+                            <button 
+                                className={`tab ${activeTab === 'upcoming' ? 'active' : ''}`}
+                                onClick={() => setActiveTab('upcoming')}
+                            >
+                                <Icon name="CalendarClock" size={18} />
+                                <span>Upcoming</span>
+                                <span className="tab-count">{appointments.upcoming.length}</span>
+                            </button>
+                            <button 
+                                className={`tab ${activeTab === 'past' ? 'active' : ''}`}
+                                onClick={() => setActiveTab('past')}
+                            >
+                                <Icon name="CalendarCheck" size={18} />
+                                <span>Past</span>
+                                <span className="tab-count">{appointments.past.length}</span>
+                            </button>
+                        </div>
+
+                        <div className="appointments-grid">
+                            {appointments[activeTab].map((apt, i) => (
+                                <div 
+                                    key={apt.id} 
+                                    className="appointment-card"
+                                    style={{ animationDelay: `${i * 0.1}s` }}
+                                >
+                                    <div className="appointment-header">
+                                        <img src={apt.avatar} alt={apt.doctor} className="appointment-avatar" />
+                                        <div className="appointment-doctor">
+                                            <h3>{apt.doctor}</h3>
+                                            <p>{apt.specialty}</p>
+                                        </div>
+                                        <span 
+                                            className="appointment-status"
+                                            style={{ backgroundColor: `${getStatusColor(apt.status)}20`, color: getStatusColor(apt.status) }}
+                                        >
+                                            {apt.status}
+                                        </span>
+                                    </div>
+                                    <div className="appointment-details">
+                                        <div className="detail">
+                                            <Icon name="Calendar" size={16} />
+                                            <span>{apt.date}</span>
+                                        </div>
+                                        <div className="detail">
+                                            <Icon name="Clock" size={16} />
+                                            <span>{apt.time}</span>
+                                        </div>
+                                    </div>
+                                    <div className="appointment-actions">
+                                        {apt.status !== 'completed' && (
+                                            <>
+                                                <button className="action-btn primary">
+                                                    <Icon name="Video" size={16} />
+                                                    <span>Join Call</span>
+                                                </button>
+                                                <button className="action-btn secondary">
+                                                    <Icon name="MessageSquare" size={16} />
+                                                </button>
+                                                <button className="action-btn secondary">
+                                                    <Icon name="MoreVertical" size={16} />
+                                                </button>
+                                            </>
+                                        )}
+                                        {apt.status === 'completed' && (
+                                            <button className="action-btn primary full">
+                                                <Icon name="FileText" size={16} />
+                                                <span>View Report</span>
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <button className="view-all-btn">
+                            <span>View All Appointments</span>
+                            <Icon name="ArrowRight" size={18} />
+                        </button>
+                    </div>
+                </section>
+            );
+        };
+
+        // Doctors Component
+        const Doctors = () => {
+            const [ref, isVisible] = useIntersectionObserver();
+            const [activeSpecialty, setActiveSpecialty] = useState('all');
+            
+            const specialties = [
+                { id: 'all', name: 'All Doctors', icon: 'Users' },
+                { id: 'cardiology', name: 'Cardiology', icon: 'Heart' },
+                { id: 'dermatology', name: 'Dermatology', icon: 'Sparkles' },
+                { id: 'neurology', name: 'Neurology', icon: 'Brain' },
+                { id: 'orthopedics', name: 'Orthopedics', icon: 'Bone' }
+            ];
+
+            const doctors = [
+                { id: 1, name: "Dr. Sarah Wilson", specialty: "cardiology", rating: 4.9, reviews: 2547, experience: "15 years", available: true, avatar: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=200&h=200&fit=crop", price: 150 },
+                { id: 2, name: "Dr. Michael Chen", specialty: "neurology", rating: 4.8, reviews: 1823, experience: "12 years", available: true, avatar: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop", price: 180 },
+                { id: 3, name: "Dr. Emily Parker", specialty: "dermatology", rating: 4.9, reviews: 3201, experience: "10 years", available: false, avatar: "https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=200&h=200&fit=crop", price: 120 },
+                { id: 4, name: "Dr. James Wilson", specialty: "orthopedics", rating: 4.7, reviews: 1456, experience: "18 years", available: true, avatar: "https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=200&h=200&fit=crop", price: 160 },
+                { id: 5, name: "Dr. Lisa Anderson", specialty: "cardiology", rating: 4.8, reviews: 2103, experience: "14 years", available: true, avatar: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=200&h=200&fit=crop", price: 145 },
+                { id: 6, name: "Dr. Robert Kim", specialty: "neurology", rating: 4.9, reviews: 1987, experience: "16 years", available: true, avatar: "https://images.unsplash.com/photo-1582750433449-648ed127bb54?w=200&h=200&fit=crop", price: 175 }
+            ];
+
+            const filteredDoctors = activeSpecialty === 'all' 
+                ? doctors 
+                : doctors.filter(d => d.specialty === activeSpecialty);
+
+            return (
+                <section id="doctors" className="doctors-section" ref={ref}>
+                    <div className={`section-container ${isVisible ? 'animate-in' : ''}`}>
+                        <div className="section-header">
+                            <div className="section-badge">
+                                <Icon name="Stethoscope" size={16} />
+                                <span>Our Doctors</span>
+                            </div>
+                            <h2 className="section-title">Meet Our <span className="gradient-text">Expert Doctors</span></h2>
+                            <p className="section-description">
+                                Choose from our network of highly qualified and experienced medical professionals
+                            </p>
+                        </div>
+
+                        <div className="specialty-filters">
+                            {specialties.map(spec => (
+                                <button
+                                    key={spec.id}
+                                    className={`filter-btn ${activeSpecialty === spec.id ? 'active' : ''}`}
+                                    onClick={() => setActiveSpecialty(spec.id)}
+                                >
+                                    <Icon name={spec.icon} size={16} />
+                                    <span>{spec.name}</span>
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="doctors-grid">
+                            {filteredDoctors.map((doctor, i) => (
+                                <div 
+                                    key={doctor.id} 
+                                    className="doctor-card"
+                                    style={{ animationDelay: `${i * 0.1}s` }}
+                                >
+                                    <div className="doctor-card-header">
+                                        <div className="doctor-avatar-wrapper">
+                                            <img src={doctor.avatar} alt={doctor.name} className="doctor-avatar" />
+                                            <span className={`availability-badge ${doctor.available ? 'available' : 'unavailable'}`}>
+                                                {doctor.available ? 'Available' : 'Busy'}
+                                            </span>
+                                        </div>
+                                        <button className="favorite-btn">
+                                            <Icon name="Heart" size={18} />
+                                        </button>
+                                    </div>
+                                    
+                                    <div className="doctor-card-body">
+                                        <h3 className="doctor-name">{doctor.name}</h3>
+                                        <p className="doctor-specialty">{doctor.specialty}</p>
+                                        
+                                        <div className="doctor-stats">
+                                            <div className="stat">
+                                                <Icon name="Star" size={14} />
+                                                <span>{doctor.rating}</span>
+                                                <span className="muted">({doctor.reviews.toLocaleString()})</span>
+                                            </div>
+                                            <div className="stat">
+                                                <Icon name="Briefcase" size={14} />
+                                                <span>{doctor.experience}</span>
+                                            </div>
+                                        </div>
+                                        
+                                        <div className="doctor-price">
+                                            <span className="price">${doctor.price}</span>
+                                            <span className="per-visit">/ visit</span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="doctor-card-footer">
+                                        <button className="book-btn" disabled={!doctor.available}>
+                                            <Icon name="Calendar" size={16} />
+                                            <span>Book Now</span>
+                                        </button>
+                                        <button className="profile-btn">
+                                            <Icon name="User" size={16} />
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <button className="view-all-btn">
+                            <span>View All Doctors</span>
+                            <Icon name="ArrowRight" size={18} />
+                        </button>
+                    </div>
+                </section>
+            );
+        };
+
+        // Services Component
+        const Services = () => {
+            const [ref, isVisible] = useIntersectionObserver();
+            
+            const services = [
+                { icon: "Video", title: "Video Consultation", description: "Connect with doctors through HD video calls from anywhere", color: "#10b981" },
+                { icon: "Calendar", title: "Easy Scheduling", description: "Book appointments 24/7 with our smart scheduling system", color: "#6366f1" },
+                { icon: "FileText", title: "Digital Records", description: "Access your complete medical history anytime, anywhere", color: "#f59e0b" },
+                { icon: "Shield", title: "Secure & Private", description: "Your health data is protected with enterprise-grade security", color: "#ec4899" },
+                { icon: "Clock", title: "24/7 Support", description: "Get assistance anytime with our round-the-clock support team", color: "#8b5cf6" },
+                { icon: "Pill", title: "E-Prescriptions", description: "Receive digital prescriptions directly to your pharmacy", color: "#06b6d4" }
+            ];
+
+            return (
+                <section id="services" className="services-section" ref={ref}>
+                    <div className={`section-container ${isVisible ? 'animate-in' : ''}`}>
+                        <div className="section-header">
+                            <div className="section-badge">
+                                <Icon name="Zap" size={16} />
+                                <span>Our Services</span>
+                            </div>
+                            <h2 className="section-title">Why Choose <span className="gradient-text">HealthCare</span></h2>
+                            <p className="section-description">
+                                Experience healthcare reimagined with our comprehensive suite of services
+                            </p>
+                        </div>
+
+                        <div className="services-grid">
+                            {services.map((service, i) => (
+                                <div 
+                                    key={service.title} 
+                                    className="service-card"
+                                    style={{ animationDelay: `${i * 0.1}s` }}
+                                >
+                                    <div 
+                                        className="service-icon"
+                                        style={{ backgroundColor: `${service.color}15`, color: service.color }}
+                                    >
+                                        <Icon name={service.icon} size={28} />
+                                    </div>
+                                    <h3 className="service-title">{service.title}</h3>
+                                    <p className="service-description">{service.description}</p>
+                                    <a href="#" className="service-link">
+                                        <span>Learn more</span>
+                                        <Icon name="ArrowRight" size={16} />
+                                    </a>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+            );
+        };
+
+        // Footer Component
+        const Footer = () => {
+            const links = {
+                company: ['About Us', 'Careers', 'Press', 'Blog'],
+                support: ['Help Center', 'Contact Us', 'Privacy Policy', 'Terms of Service'],
+                services: ['Find a Doctor', 'Book Appointment', 'Video Consultation', 'Health Records']
+            };
+
+            return (
+                <footer className="footer">
+                    <div className="footer-container">
+                        <div className="footer-main">
+                            <div className="footer-brand">
+                                <a href="#" className="logo">
+                                    <div className="logo-icon">
+                                        <Icon name="Heart" size={24} />
+                                    </div>
+                                    <span className="logo-text">HealthCare</span>
+                                </a>
+                                <p className="footer-description">
+                                    Your trusted partner in healthcare. Book appointments, consult doctors, 
+                                    and manage your health - all in one place.
+                                </p>
+                                <div className="social-links">
+                                    {['Facebook', 'Twitter', 'Instagram', 'Linkedin'].map(social => (
+                                        <a key={social} href="#" className="social-link">
+                                            <Icon name={social} size={20} />
+                                        </a>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="footer-links">
+                                <div className="footer-column">
+                                    <h4>Company</h4>
+                                    <ul>
+                                        {links.company.map(link => (
+                                            <li key={link}><a href="#">{link}</a></li>
+                                        ))}
+                                    </ul>
+                                </div>
+                                <div className="footer-column">
+                                    <h4>Support</h4>
+                                    <ul>
+                                        {links.support.map(link => (
+                                            <li key={link}><a href="#">{link}</a></li>
+                                        ))}
+                                    </ul>
+                                </div>
+                                <div className="footer-column">
+                                    <h4>Services</h4>
+                                    <ul>
+                                        {links.services.map(link => (
+                                            <li key={link}><a href="#">{link}</a></li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="footer-bottom">
+                            <p>&copy; 2026 HealthCare. All rights reserved.</p>
+                            <div className="footer-badges">
+                                <span className="badge">
+                                    <Icon name="Shield" size={14} />
+                                    <span>HIPAA Compliant</span>
+                                </span>
+                                <span className="badge">
+                                    <Icon name="Lock" size={14} />
+                                    <span>SSL Secured</span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </footer>
+            );
+        };
+
+        // Main App Component
+        const App = () => {
+            return (
+                <div className="app">
+                    <Header />
+                    <main>
+                        <Hero />
+                        <Appointments />
+                        <Doctors />
+                        <Services />
+                    </main>
+                    <Footer />
+                </div>
+            );
+        };
+
+        // Render App
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

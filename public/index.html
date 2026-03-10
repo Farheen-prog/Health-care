@@ -1,0 +1,2793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Healthcare Scheduler - Book appointments with top doctors seamlessly. Accessible healthcare for everyone.">
+    <meta name="theme-color" content="#10b981">
+    <meta name="color-scheme" content="light dark">
+    <title>Healthcare Scheduler - Accessible Healthcare Appointments</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- React CDN -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Firebase CDN (Google Cloud) -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    
+    <link rel="stylesheet" href="css/react-styles.css">
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- Firebase Configuration -->
+    <script>
+        // ============================================================
+        // FIREBASE CLOUD CONFIGURATION
+        // ============================================================
+        // IMPORTANT: Replace these values with your own Firebase project config
+        // Get your config from: https://console.firebase.google.com/
+        // 1. Create a new project or select existing
+        // 2. Go to Project Settings > General > Your apps > Web app
+        // 3. Copy the firebaseConfig object
+        // ============================================================
+        
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT_ID.appspot.com",
+            messagingSenderId: "YOUR_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+        
+        // Initialize Firebase
+        let db = null;
+        let firebaseInitialized = false;
+        
+        try {
+            if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.firestore();
+                firebaseInitialized = true;
+                console.log("✅ Firebase Cloud Connected Successfully!");
+            } else {
+                console.warn("⚠️ Firebase not configured. Using local data. Configure firebaseConfig to enable cloud storage.");
+            }
+        } catch (error) {
+            console.error("❌ Firebase initialization error:", error);
+        }
+        
+        // ============================================================
+        // FIRESTORE CLOUD DATABASE SERVICE
+        // ============================================================
+        
+        const CloudDatabase = {
+            // ==================== DOCTORS ====================
+            
+            // Get all doctors from cloud
+            async getDoctors() {
+                if (!firebaseInitialized) return null;
+                try {
+                    const snapshot = await db.collection('doctors').orderBy('name').get();
+                    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                } catch (error) {
+                    console.error("Error fetching doctors:", error);
+                    return null;
+                }
+            },
+            
+            // Add a new doctor to cloud
+            async addDoctor(doctorData) {
+                if (!firebaseInitialized) return null;
+                try {
+                    const docRef = await db.collection('doctors').add({
+                        ...doctorData,
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    console.log("✅ Doctor added with ID:", docRef.id);
+                    return docRef.id;
+                } catch (error) {
+                    console.error("Error adding doctor:", error);
+                    return null;
+                }
+            },
+            
+            // Update doctor availability
+            async updateDoctorAvailability(doctorId, available) {
+                if (!firebaseInitialized) return false;
+                try {
+                    await db.collection('doctors').doc(doctorId).update({ available });
+                    return true;
+                } catch (error) {
+                    console.error("Error updating doctor:", error);
+                    return false;
+                }
+            },
+            
+            // ==================== PATIENTS ====================
+            
+            // Register a new patient
+            async registerPatient(patientData) {
+                if (!firebaseInitialized) return null;
+                try {
+                    const docRef = await db.collection('patients').add({
+                        ...patientData,
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        status: 'active'
+                    });
+                    console.log("✅ Patient registered with ID:", docRef.id);
+                    return docRef.id;
+                } catch (error) {
+                    console.error("Error registering patient:", error);
+                    return null;
+                }
+            },
+            
+            // Get patient by email
+            async getPatientByEmail(email) {
+                if (!firebaseInitialized) return null;
+                try {
+                    const snapshot = await db.collection('patients')
+                        .where('email', '==', email)
+                        .limit(1)
+                        .get();
+                    if (snapshot.empty) return null;
+                    const doc = snapshot.docs[0];
+                    return { id: doc.id, ...doc.data() };
+                } catch (error) {
+                    console.error("Error fetching patient:", error);
+                    return null;
+                }
+            },
+            
+            // Get all patients
+            async getAllPatients() {
+                if (!firebaseInitialized) return null;
+                try {
+                    const snapshot = await db.collection('patients').orderBy('createdAt', 'desc').get();
+                    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                } catch (error) {
+                    console.error("Error fetching patients:", error);
+                    return null;
+                }
+            },
+            
+            // ==================== APPOINTMENTS ====================
+            
+            // Book an appointment
+            async bookAppointment(appointmentData) {
+                if (!firebaseInitialized) return null;
+                try {
+                    const docRef = await db.collection('appointments').add({
+                        ...appointmentData,
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        status: 'pending'
+                    });
+                    console.log("✅ Appointment booked with ID:", docRef.id);
+                    return docRef.id;
+                } catch (error) {
+                    console.error("Error booking appointment:", error);
+                    return null;
+                }
+            },
+            
+            // Get appointments by patient email
+            async getPatientAppointments(patientEmail) {
+                if (!firebaseInitialized) return null;
+                try {
+                    const snapshot = await db.collection('appointments')
+                        .where('patientEmail', '==', patientEmail)
+                        .orderBy('appointmentDate', 'desc')
+                        .get();
+                    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                } catch (error) {
+                    console.error("Error fetching appointments:", error);
+                    return null;
+                }
+            },
+            
+            // Get appointments by doctor
+            async getDoctorAppointments(doctorId) {
+                if (!firebaseInitialized) return null;
+                try {
+                    const snapshot = await db.collection('appointments')
+                        .where('doctorId', '==', doctorId)
+                        .orderBy('appointmentDate', 'asc')
+                        .get();
+                    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                } catch (error) {
+                    console.error("Error fetching doctor appointments:", error);
+                    return null;
+                }
+            },
+            
+            // Update appointment status
+            async updateAppointmentStatus(appointmentId, status) {
+                if (!firebaseInitialized) return false;
+                try {
+                    await db.collection('appointments').doc(appointmentId).update({ 
+                        status,
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    return true;
+                } catch (error) {
+                    console.error("Error updating appointment:", error);
+                    return false;
+                }
+            },
+            
+            // ==================== CONTACT INQUIRIES ====================
+            
+            // Save contact form submission
+            async saveContactInquiry(inquiryData) {
+                if (!firebaseInitialized) return null;
+                try {
+                    const docRef = await db.collection('inquiries').add({
+                        ...inquiryData,
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        status: 'new'
+                    });
+                    console.log("✅ Inquiry saved with ID:", docRef.id);
+                    return docRef.id;
+                } catch (error) {
+                    console.error("Error saving inquiry:", error);
+                    return null;
+                }
+            },
+            
+            // ==================== SEED DATA ====================
+            
+            // Initialize doctors collection with sample data
+            async seedDoctors(doctorsArray) {
+                if (!firebaseInitialized) return false;
+                try {
+                    const batch = db.batch();
+                    doctorsArray.forEach(doctor => {
+                        const docRef = db.collection('doctors').doc();
+                        batch.set(docRef, {
+                            ...doctor,
+                            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                    });
+                    await batch.commit();
+                    console.log("✅ Doctors collection seeded successfully!");
+                    return true;
+                } catch (error) {
+                    console.error("Error seeding doctors:", error);
+                    return false;
+                }
+            },
+            
+            // Check if collection is empty
+            async isCollectionEmpty(collectionName) {
+                if (!firebaseInitialized) return true;
+                try {
+                    const snapshot = await db.collection(collectionName).limit(1).get();
+                    return snapshot.empty;
+                } catch (error) {
+                    return true;
+                }
+            }
+        };
+        
+        // ============================================================
+        // LOCAL DATABASE SERVICE (Works without Firebase)
+        // ============================================================
+        
+        const LocalDatabase = {
+            STORAGE_KEYS: {
+                USERS: 'healthcare_users',
+                CURRENT_USER: 'healthcare_current_user',
+                APPOINTMENTS: 'healthcare_appointments',
+                MESSAGES: 'healthcare_messages',
+                BOOKED_SLOTS: 'healthcare_booked_slots'
+            },
+            
+            // ==================== HELPER FUNCTIONS ====================
+            
+            getItem(key) {
+                try {
+                    const data = localStorage.getItem(key);
+                    return data ? JSON.parse(data) : null;
+                } catch (e) {
+                    console.error('LocalDB get error:', e);
+                    return null;
+                }
+            },
+            
+            setItem(key, value) {
+                try {
+                    localStorage.setItem(key, JSON.stringify(value));
+                    return true;
+                } catch (e) {
+                    console.error('LocalDB set error:', e);
+                    return false;
+                }
+            },
+            
+            generateId() {
+                return 'id_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            },
+            
+            // Simple hash for password (NOT secure - demo only)
+            hashPassword(password) {
+                let hash = 0;
+                for (let i = 0; i < password.length; i++) {
+                    const char = password.charCodeAt(i);
+                    hash = ((hash << 5) - hash) + char;
+                    hash = hash & hash;
+                }
+                return 'hash_' + Math.abs(hash).toString(16);
+            },
+            
+            // ==================== USER OPERATIONS ====================
+            
+            registerUser(userData) {
+                const users = this.getItem(this.STORAGE_KEYS.USERS) || [];
+                
+                // Check if email exists
+                if (users.find(u => u.email.toLowerCase() === userData.email.toLowerCase())) {
+                    return { success: false, error: 'Email already registered' };
+                }
+                
+                const newUser = {
+                    id: this.generateId(),
+                    email: userData.email.toLowerCase(),
+                    password: this.hashPassword(userData.password),
+                    firstName: userData.firstName,
+                    lastName: userData.lastName,
+                    phone: userData.phone || '',
+                    avatar: `https://ui-avatars.com/api/?name=${userData.firstName}+${userData.lastName}&background=10b981&color=fff`,
+                    createdAt: new Date().toISOString(),
+                    role: 'patient'
+                };
+                
+                users.push(newUser);
+                this.setItem(this.STORAGE_KEYS.USERS, users);
+                
+                // Return user without password
+                const { password, ...safeUser } = newUser;
+                return { success: true, user: safeUser };
+            },
+            
+            loginUser(email, password) {
+                const users = this.getItem(this.STORAGE_KEYS.USERS) || [];
+                const user = users.find(u => u.email.toLowerCase() === email.toLowerCase());
+                
+                if (!user) {
+                    return { success: false, error: 'User not found' };
+                }
+                
+                if (user.password !== this.hashPassword(password)) {
+                    return { success: false, error: 'Invalid password' };
+                }
+                
+                // Update last login
+                user.lastLogin = new Date().toISOString();
+                this.setItem(this.STORAGE_KEYS.USERS, users);
+                
+                // Save session
+                const { password: pwd, ...safeUser } = user;
+                this.setItem(this.STORAGE_KEYS.CURRENT_USER, safeUser);
+                
+                return { success: true, user: safeUser };
+            },
+            
+            logoutUser() {
+                localStorage.removeItem(this.STORAGE_KEYS.CURRENT_USER);
+                return true;
+            },
+            
+            getCurrentUser() {
+                return this.getItem(this.STORAGE_KEYS.CURRENT_USER);
+            },
+            
+            updateUserProfile(userId, updates) {
+                const users = this.getItem(this.STORAGE_KEYS.USERS) || [];
+                const index = users.findIndex(u => u.id === userId);
+                
+                if (index === -1) return { success: false, error: 'User not found' };
+                
+                users[index] = { ...users[index], ...updates, updatedAt: new Date().toISOString() };
+                this.setItem(this.STORAGE_KEYS.USERS, users);
+                
+                // Update session if it's current user
+                const currentUser = this.getCurrentUser();
+                if (currentUser && currentUser.id === userId) {
+                    const { password, ...safeUser } = users[index];
+                    this.setItem(this.STORAGE_KEYS.CURRENT_USER, safeUser);
+                }
+                
+                return { success: true };
+            },
+            
+            // ==================== APPOINTMENT OPERATIONS ====================
+            
+            bookAppointment(appointmentData) {
+                const appointments = this.getItem(this.STORAGE_KEYS.APPOINTMENTS) || [];
+                
+                const newAppointment = {
+                    id: this.generateId(),
+                    ...appointmentData,
+                    status: 'confirmed',
+                    createdAt: new Date().toISOString()
+                };
+                
+                appointments.push(newAppointment);
+                this.setItem(this.STORAGE_KEYS.APPOINTMENTS, appointments);
+                
+                // Update booked slots
+                this.addBookedSlot(appointmentData.doctorId, appointmentData.appointmentDate, appointmentData.appointmentTime);
+                
+                return { success: true, appointment: newAppointment };
+            },
+            
+            getUserAppointments(userId) {
+                const appointments = this.getItem(this.STORAGE_KEYS.APPOINTMENTS) || [];
+                return appointments.filter(a => a.userId === userId).sort((a, b) => 
+                    new Date(b.createdAt) - new Date(a.createdAt)
+                );
+            },
+            
+            getAppointmentsByEmail(email) {
+                const appointments = this.getItem(this.STORAGE_KEYS.APPOINTMENTS) || [];
+                return appointments.filter(a => a.patientEmail.toLowerCase() === email.toLowerCase()).sort((a, b) => 
+                    new Date(b.appointmentDate) - new Date(a.appointmentDate)
+                );
+            },
+            
+            updateAppointmentStatus(appointmentId, status) {
+                const appointments = this.getItem(this.STORAGE_KEYS.APPOINTMENTS) || [];
+                const index = appointments.findIndex(a => a.id === appointmentId);
+                
+                if (index === -1) return { success: false, error: 'Appointment not found' };
+                
+                const oldAppointment = appointments[index];
+                appointments[index] = { 
+                    ...appointments[index], 
+                    status, 
+                    updatedAt: new Date().toISOString(),
+                    cancelledAt: status === 'cancelled' ? new Date().toISOString() : null
+                };
+                
+                this.setItem(this.STORAGE_KEYS.APPOINTMENTS, appointments);
+                
+                // If cancelled, remove from booked slots
+                if (status === 'cancelled') {
+                    this.removeBookedSlot(oldAppointment.doctorId, oldAppointment.appointmentDate, oldAppointment.appointmentTime);
+                }
+                
+                return { success: true };
+            },
+            
+            rescheduleAppointment(appointmentId, newDate, newTime) {
+                const appointments = this.getItem(this.STORAGE_KEYS.APPOINTMENTS) || [];
+                const index = appointments.findIndex(a => a.id === appointmentId);
+                
+                if (index === -1) return { success: false, error: 'Appointment not found' };
+                
+                const oldAppointment = appointments[index];
+                
+                // Remove old slot
+                this.removeBookedSlot(oldAppointment.doctorId, oldAppointment.appointmentDate, oldAppointment.appointmentTime);
+                
+                // Update appointment
+                appointments[index] = { 
+                    ...appointments[index], 
+                    appointmentDate: newDate,
+                    appointmentTime: newTime,
+                    status: 'rescheduled',
+                    updatedAt: new Date().toISOString()
+                };
+                
+                this.setItem(this.STORAGE_KEYS.APPOINTMENTS, appointments);
+                
+                // Add new slot
+                this.addBookedSlot(oldAppointment.doctorId, newDate, newTime);
+                
+                return { success: true, appointment: appointments[index] };
+            },
+            
+            // ==================== BOOKED SLOTS OPERATIONS ====================
+            
+            addBookedSlot(doctorId, date, time) {
+                const bookedSlots = this.getItem(this.STORAGE_KEYS.BOOKED_SLOTS) || {};
+                const key = `${doctorId}_${date}`;
+                
+                if (!bookedSlots[key]) {
+                    bookedSlots[key] = [];
+                }
+                
+                if (!bookedSlots[key].includes(time)) {
+                    bookedSlots[key].push(time);
+                }
+                
+                this.setItem(this.STORAGE_KEYS.BOOKED_SLOTS, bookedSlots);
+            },
+            
+            removeBookedSlot(doctorId, date, time) {
+                const bookedSlots = this.getItem(this.STORAGE_KEYS.BOOKED_SLOTS) || {};
+                const key = `${doctorId}_${date}`;
+                
+                if (bookedSlots[key]) {
+                    bookedSlots[key] = bookedSlots[key].filter(t => t !== time);
+                    this.setItem(this.STORAGE_KEYS.BOOKED_SLOTS, bookedSlots);
+                }
+            },
+            
+            getBookedSlots(doctorId, date) {
+                const bookedSlots = this.getItem(this.STORAGE_KEYS.BOOKED_SLOTS) || {};
+                const key = `${doctorId}_${date}`;
+                return bookedSlots[key] || [];
+            },
+            
+            getDoctorBookedSlots(doctorId) {
+                const bookedSlots = this.getItem(this.STORAGE_KEYS.BOOKED_SLOTS) || {};
+                const result = {};
+                
+                Object.keys(bookedSlots).forEach(key => {
+                    if (key.startsWith(`${doctorId}_`)) {
+                        const date = key.replace(`${doctorId}_`, '');
+                        result[date] = bookedSlots[key];
+                    }
+                });
+                
+                return result;
+            },
+            
+            // ==================== MESSAGES OPERATIONS ====================
+            
+            saveMessage(messageData) {
+                const messages = this.getItem(this.STORAGE_KEYS.MESSAGES) || [];
+                
+                const newMessage = {
+                    id: this.generateId(),
+                    ...messageData,
+                    createdAt: new Date().toISOString()
+                };
+                
+                messages.push(newMessage);
+                this.setItem(this.STORAGE_KEYS.MESSAGES, messages);
+                
+                return newMessage;
+            },
+            
+            getConversation(appointmentId) {
+                const messages = this.getItem(this.STORAGE_KEYS.MESSAGES) || [];
+                return messages.filter(m => m.appointmentId === appointmentId)
+                    .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+            }
+        };
+    </script>
+</head>
+<body>
+    <!-- Skip to Main Content for Keyboard/Screen Reader Users -->
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    
+    <!-- Accessibility Toolbar -->
+    <div id="a11y-toolbar" class="a11y-toolbar" role="region" aria-label="Accessibility options">
+        <button id="toggle-a11y" class="a11y-toggle" aria-expanded="false" aria-controls="a11y-options" title="Accessibility Options">
+            <span aria-hidden="true">♿</span>
+            <span class="sr-only">Accessibility Options</span>
+        </button>
+    </div>
+    
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useCallback, useMemo } = React;
+
+        // ==================== HOOKS ====================
+        
+        // Animation Hook for scroll-triggered animations
+        const useIntersectionObserver = (options = {}) => {
+            const ref = useRef(null);
+            const [isVisible, setIsVisible] = useState(false);
+
+            useEffect(() => {
+                const observer = new IntersectionObserver(([entry]) => {
+                    if (entry.isIntersecting) {
+                        setIsVisible(true);
+                    }
+                }, { threshold: 0.1, ...options });
+
+                if (ref.current) observer.observe(ref.current);
+                return () => observer.disconnect();
+            }, []);
+
+            return [ref, isVisible];
+        };
+
+        // Debounce hook for search
+        const useDebounce = (value, delay) => {
+            const [debouncedValue, setDebouncedValue] = useState(value);
+            
+            useEffect(() => {
+                const handler = setTimeout(() => setDebouncedValue(value), delay);
+                return () => clearTimeout(handler);
+            }, [value, delay]);
+            
+            return debouncedValue;
+        };
+
+        // ==================== ICONS ====================
+        
+        const Icon = ({ name, size = 24, className = "" }) => {
+            const iconRef = useRef(null);
+            useEffect(() => {
+                if (iconRef.current && lucide.icons[name]) {
+                    iconRef.current.innerHTML = "";
+                    const icon = lucide.createElement(lucide.icons[name]);
+                    iconRef.current.appendChild(icon);
+                }
+            }, [name]);
+            return <span ref={iconRef} className={`icon ${className}`} style={{ width: size, height: size }} />;
+        };
+
+        // ==================== TOAST NOTIFICATIONS ====================
+        
+        const Toast = ({ message, type, onClose }) => {
+            useEffect(() => {
+                const timer = setTimeout(onClose, 4000);
+                return () => clearTimeout(timer);
+            }, [onClose]);
+
+            const icons = {
+                success: 'CheckCircle',
+                error: 'XCircle',
+                info: 'Info',
+                warning: 'AlertTriangle'
+            };
+
+            return (
+                <div className={`toast toast-${type}`} role="alert" aria-live={type === 'error' ? 'assertive' : 'polite'}>
+                    <Icon name={icons[type]} size={20} aria-hidden="true" />
+                    <span>{message}</span>
+                    <button onClick={onClose} className="toast-close" aria-label="Dismiss notification">
+                        <Icon name="X" size={16} aria-hidden="true" />
+                    </button>
+                </div>
+            );
+        };
+
+        const ToastContainer = ({ toasts, removeToast }) => (
+            <div className="toast-container" role="region" aria-label="Notifications" aria-live="polite">
+                {toasts.map(toast => (
+                    <Toast 
+                        key={toast.id} 
+                        {...toast} 
+                        onClose={() => removeToast(toast.id)} 
+                    />
+                ))}
+            </div>
+        );
+
+        // ==================== SEARCH MODAL ====================
+        
+        const SearchModal = ({ isOpen, onClose, doctors, onBookAppointment }) => {
+            const [query, setQuery] = useState('');
+            const debouncedQuery = useDebounce(query, 300);
+            const inputRef = useRef(null);
+
+            useEffect(() => {
+                if (isOpen && inputRef.current) {
+                    inputRef.current.focus();
+                }
+            }, [isOpen]);
+
+            useEffect(() => {
+                const handleEsc = (e) => {
+                    if (e.key === 'Escape') onClose();
+                };
+                if (isOpen) {
+                    document.addEventListener('keydown', handleEsc);
+                    document.body.style.overflow = 'hidden';
+                }
+                return () => {
+                    document.removeEventListener('keydown', handleEsc);
+                    document.body.style.overflow = 'unset';
+                };
+            }, [isOpen, onClose]);
+
+            const results = useMemo(() => {
+                if (!debouncedQuery.trim()) return [];
+                const lowerQuery = debouncedQuery.toLowerCase();
+                return doctors.filter(doc => 
+                    doc.name.toLowerCase().includes(lowerQuery) ||
+                    doc.specialty.toLowerCase().includes(lowerQuery)
+                );
+            }, [debouncedQuery, doctors]);
+
+            if (!isOpen) return null;
+
+            return (
+                <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-label="Search doctors">
+                    <div className="search-modal" onClick={e => e.stopPropagation()}>
+                        <div className="search-modal-header">
+                            <Icon name="Search" size={20} aria-hidden="true" />
+                            <input
+                                ref={inputRef}
+                                type="text"
+                                placeholder="Search doctors, specialties..."
+                                value={query}
+                                onChange={e => setQuery(e.target.value)}
+                                className="search-modal-input"
+                                aria-label="Search doctors and specialties"
+                                role="searchbox"
+                                aria-describedby="search-hint"
+                            />
+                            <div className="search-shortcut" aria-hidden="true">ESC</div>
+                            <button onClick={onClose} className="search-close-btn" aria-label="Close search">
+                                <Icon name="X" size={20} aria-hidden="true" />
+                            </button>
+                        </div>
+                        <span id="search-hint" className="sr-only">Press Escape to close the search dialog</span>
+                        
+                        <div className="search-modal-body" role="region" aria-live="polite">
+                            {query.trim() === '' && (
+                                <div className="search-suggestions">
+                                    <h4>Quick Search</h4>
+                                    <div className="suggestion-tags">
+                                        {['Cardiology', 'Dermatology', 'Neurology', 'Orthopedics', 'General'].map(tag => (
+                                            <button key={tag} onClick={() => setQuery(tag)} className="suggestion-tag">
+                                                <Icon name="Search" size={14} />
+                                                {tag}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                            
+                            {query.trim() !== '' && results.length === 0 && (
+                                <div className="search-empty">
+                                    <Icon name="SearchX" size={48} />
+                                    <p>No doctors found for "{query}"</p>
+                                    <span>Try searching by name or specialty</span>
+                                </div>
+                            )}
+                            
+                            {results.length > 0 && (
+                                <div className="search-results">
+                                    <h4>{results.length} doctor{results.length > 1 ? 's' : ''} found</h4>
+                                    <div className="search-results-list">
+                                        {results.map(doc => (
+                                            <div key={doc.id} className="search-result-item">
+                                                <a href="#doctors" onClick={onClose} className="search-result-link">
+                                                    <img src={doc.avatar} alt={doc.name} className="search-result-avatar" />
+                                                    <div className="search-result-info">
+                                                        <h5>{doc.name}</h5>
+                                                        <span>{doc.specialty}</span>
+                                                    </div>
+                                                    <div className="search-result-meta">
+                                                        <div className="search-result-rating">
+                                                            <Icon name="Star" size={14} />
+                                                            <span>{doc.rating}</span>
+                                                        </div>
+                                                        <span className={`search-result-status ${doc.available ? 'available' : ''}`}>
+                                                            {doc.available ? 'Available' : 'Busy'}
+                                                        </span>
+                                                    </div>
+                                                </a>
+                                                {doc.available && onBookAppointment && (
+                                                    <button 
+                                                        className="search-book-btn"
+                                                        onClick={() => { onBookAppointment(doc); onClose(); }}
+                                                    >
+                                                        <Icon name="Calendar" size={16} />
+                                                        <span>Book</span>
+                                                    </button>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                        
+                        <div className="search-modal-footer">
+                            <div className="search-tip">
+                                <Icon name="Lightbulb" size={14} />
+                                <span>Press <kbd>Ctrl</kbd> + <kbd>K</kbd> to open search anytime</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // ==================== HEADER ====================
+        
+        const Header = ({ onOpenSearch, onToggleNotifications, notificationCount, onOpenProfile }) => {
+            const [isScrolled, setIsScrolled] = useState(false);
+            const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+            useEffect(() => {
+                const handleScroll = () => setIsScrolled(window.scrollY > 50);
+                window.addEventListener('scroll', handleScroll);
+                return () => window.removeEventListener('scroll', handleScroll);
+            }, []);
+
+            useEffect(() => {
+                const handleKeyDown = (e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+                        e.preventDefault();
+                        onOpenSearch();
+                    }
+                };
+                document.addEventListener('keydown', handleKeyDown);
+                return () => document.removeEventListener('keydown', handleKeyDown);
+            }, [onOpenSearch]);
+
+            return (
+                <header className={`header ${isScrolled ? 'scrolled' : ''}`} role="banner">
+                    <div className="header-container">
+                        <a href="#home" className="logo" aria-label="HealthCare - Go to homepage">
+                            <div className="logo-icon" aria-hidden="true">
+                                <Icon name="Heart" size={24} />
+                            </div>
+                            <span className="logo-text">HealthCare</span>
+                        </a>
+
+                        <nav className={`nav ${isMobileMenuOpen ? 'open' : ''}`} role="navigation" aria-label="Main navigation">
+                            <ul className="nav-list" role="menubar">
+                                {['Home', 'Appointments', 'Doctors', 'Services', 'Contact'].map((item, i) => (
+                                    <li key={item} className="nav-item" role="none" style={{ animationDelay: `${i * 0.1}s` }}>
+                                        <a 
+                                            href={`#${item.toLowerCase()}`} 
+                                            className="nav-link"
+                                            role="menuitem"
+                                            onClick={() => setIsMobileMenuOpen(false)}
+                                        >
+                                            {item}
+                                        </a>
+                                    </li>
+                                ))}
+                            </ul>
+                        </nav>
+
+                        <div className="header-actions">
+                            <button 
+                                className="search-trigger" 
+                                onClick={onOpenSearch}
+                                aria-label="Open search. Press Control plus K for keyboard shortcut"
+                            >
+                                <Icon name="Search" size={18} aria-hidden="true" />
+                                <span>Search...</span>
+                                <kbd aria-hidden="true">Ctrl K</kbd>
+                            </button>
+                            <button 
+                                className="icon-btn notification-btn"
+                                aria-label={`Notifications. ${notificationCount} unread`}
+                                onClick={onToggleNotifications}
+                            >
+                                <Icon name="Bell" size={20} aria-hidden="true" />
+                                {notificationCount > 0 && (
+                                    <span className="notification-badge" aria-hidden="true">{notificationCount}</span>
+                                )}
+                            </button>
+                            <button className="icon-btn" aria-label="User profile" onClick={onOpenProfile}>
+                                <Icon name="User" size={20} aria-hidden="true" />
+                            </button>
+                            <button 
+                                className="mobile-menu-btn"
+                                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                                aria-expanded={isMobileMenuOpen}
+                                aria-controls="mobile-nav"
+                                aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
+                            >
+                                <Icon name={isMobileMenuOpen ? "X" : "Menu"} size={24} aria-hidden="true" />
+                            </button>
+                        </div>
+                    </div>
+                </header>
+            );
+        };
+
+        // ==================== HERO ====================
+        
+        const Hero = ({ onOpenSearch }) => {
+            const [ref, isVisible] = useIntersectionObserver();
+            const stats = [
+                { icon: "Users", value: "50K+", label: "Happy Patients" },
+                { icon: "Award", value: "200+", label: "Expert Doctors" },
+                { icon: "Clock", value: "24/7", label: "Support" },
+                { icon: "Star", value: "4.9", label: "Rating" }
+            ];
+
+            return (
+                <section id="home" className="hero" ref={ref} aria-labelledby="hero-title">
+                    <div className="hero-bg" aria-hidden="true">
+                        <div className="gradient-orb orb-1"></div>
+                        <div className="gradient-orb orb-2"></div>
+                        <div className="gradient-orb orb-3"></div>
+                    </div>
+                    
+                    <div className={`hero-content ${isVisible ? 'animate-in' : ''}`}>
+                        <div className="hero-text">
+                            <div className="hero-badge" aria-hidden="true">
+                                <Icon name="Sparkles" size={16} />
+                                <span>#1 Healthcare Platform</span>
+                            </div>
+                            <h1 id="hero-title" className="hero-title">
+                                Your Health, <span className="gradient-text">Our Priority</span>
+                            </h1>
+                            <p className="hero-description">
+                                Experience world-class healthcare with our network of 200+ expert doctors. 
+                                Book appointments instantly and get the care you deserve.
+                            </p>
+                            
+                            {/* Hero Search Bar */}
+                            <div 
+                                className="hero-search" 
+                                onClick={onOpenSearch}
+                                onKeyDown={(e) => e.key === 'Enter' && onOpenSearch()}
+                                role="button"
+                                tabIndex={0}
+                                aria-label="Search for doctors and specialties"
+                            >
+                                <Icon name="Search" size={20} aria-hidden="true" />
+                                <span>Search for doctors, specialties...</span>
+                                <button className="hero-search-btn" aria-label="Start search" tabIndex={-1}>
+                                    <Icon name="ArrowRight" size={18} aria-hidden="true" />
+                                </button>
+                            </div>
+                            
+                            <div className="hero-buttons">
+                                <a href="#appointments" className="btn btn-primary">
+                                    <Icon name="Calendar" size={20} />
+                                    <span>Book Appointment</span>
+                                </a>
+                                <a href="#services" className="btn btn-secondary">
+                                    <Icon name="Play" size={20} />
+                                    <span>Our Services</span>
+                                </a>
+                            </div>
+                        </div>
+                        
+                        <div className="hero-visual">
+                            <div className="hero-card main-card">
+                                <div className="doctor-preview">
+                                    <div className="doctor-avatar">
+                                        <img src="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=150&h=150&fit=crop" alt="Doctor" />
+                                    </div>
+                                    <div className="doctor-info">
+                                        <h3>Dr. Priya Sharma</h3>
+                                        <p>Cardiologist</p>
+                                        <div className="rating">
+                                            <Icon name="Star" size={14} />
+                                            <span>4.9 (2.5k reviews)</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="appointment-preview">
+                                    <div className="time-slot active">
+                                        <Icon name="Clock" size={14} />
+                                        <span>10:00 AM</span>
+                                    </div>
+                                    <div className="time-slot">
+                                        <Icon name="Clock" size={14} />
+                                        <span>11:30 AM</span>
+                                    </div>
+                                    <div className="time-slot">
+                                        <Icon name="Clock" size={14} />
+                                        <span>2:00 PM</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div className="floating-card card-stats">
+                                <Icon name="TrendingUp" size={20} />
+                                <div>
+                                    <span className="stat-value">+28%</span>
+                                    <span className="stat-label">Health Score</span>
+                                </div>
+                            </div>
+                            
+                            <div className="floating-card card-appointment">
+                                <Icon name="Check" size={20} />
+                                <span>Appointment Confirmed!</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div className={`hero-stats ${isVisible ? 'animate-in' : ''}`}>
+                        {stats.map((stat, i) => (
+                            <div key={stat.label} className="stat-card" style={{ animationDelay: `${0.2 + i * 0.1}s` }}>
+                                <div className="stat-icon">
+                                    <Icon name={stat.icon} size={24} />
+                                </div>
+                                <div className="stat-content">
+                                    <span className="stat-value">{stat.value}</span>
+                                    <span className="stat-label">{stat.label}</span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+            );
+        };
+
+        // ==================== APPOINTMENTS ====================
+        
+        const Appointments = ({ doctors, onOpenMessage, addToast }) => {
+            const [ref, isVisible] = useIntersectionObserver();
+            const [activeTab, setActiveTab] = useState('upcoming');
+            const [showAll, setShowAll] = useState(false);
+            const [joinCallModal, setJoinCallModal] = useState({ isOpen: false, appointment: null });
+            
+            const appointments = {
+                upcoming: [
+                    { id: 1, doctor: "Dr. Rajesh Kumar", specialty: "General Medicine", date: "Mar 15, 2026", time: "10:00 AM", status: "confirmed", avatar: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=60&h=60&fit=crop" },
+                    { id: 2, doctor: "Dr. Anjali Mehta", specialty: "Dermatology", date: "Mar 18, 2026", time: "2:30 PM", status: "pending", avatar: "https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=60&h=60&fit=crop" },
+                    { id: 3, doctor: "Dr. Vikram Singh", specialty: "Orthopedics", date: "Mar 22, 2026", time: "11:00 AM", status: "confirmed", avatar: "https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=60&h=60&fit=crop" }
+                ],
+                past: [
+                    { id: 4, doctor: "Dr. Sneha Patel", specialty: "Pediatrics", date: "Feb 28, 2026", time: "9:00 AM", status: "completed", avatar: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=60&h=60&fit=crop" },
+                    { id: 5, doctor: "Dr. Arjun Reddy", specialty: "Cardiology", date: "Feb 15, 2026", time: "3:00 PM", status: "completed", avatar: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=60&h=60&fit=crop" }
+                ]
+            };
+
+            const getStatusColor = (status) => {
+                const colors = { confirmed: '#10b981', pending: '#f59e0b', completed: '#6366f1' };
+                return colors[status] || '#64748b';
+            };
+
+            const handleJoinCall = (apt) => {
+                setJoinCallModal({ isOpen: true, appointment: apt });
+            };
+            
+            const startVideoCall = () => {
+                const apt = joinCallModal.appointment;
+                setJoinCallModal({ isOpen: false, appointment: null });
+                addToast(`Connecting to video call with ${apt.doctor}...`, 'info');
+                // Open video call in new window (simulated)
+                setTimeout(() => {
+                    window.open(`https://meet.jit.si/healthcare-${apt.id}-${Date.now()}`, '_blank', 'width=1200,height=800');
+                    addToast(`Video call started! Check your new browser tab.`, 'success');
+                }, 1000);
+            };
+            
+            const displayedAppointments = showAll 
+                ? appointments[activeTab] 
+                : appointments[activeTab].slice(0, 3);
+
+            const handleViewReport = (apt) => {
+                addToast(`Loading medical report for appointment on ${apt.date}...`, 'info');
+            };
+
+            return (
+                <section id="appointments" className="appointments-section" ref={ref}>
+                    <div className={`section-container ${isVisible ? 'animate-in' : ''}`}>
+                        <div className="section-header">
+                            <div className="section-badge">
+                                <Icon name="Calendar" size={16} />
+                                <span>Appointments</span>
+                            </div>
+                            <h2 className="section-title">Manage Your <span className="gradient-text">Appointments</span></h2>
+                            <p className="section-description">
+                                Keep track of all your healthcare appointments in one place
+                            </p>
+                        </div>
+
+                        <div className="tabs">
+                            <button 
+                                className={`tab ${activeTab === 'upcoming' ? 'active' : ''}`}
+                                onClick={() => setActiveTab('upcoming')}
+                            >
+                                <Icon name="CalendarClock" size={18} />
+                                <span>Upcoming</span>
+                                <span className="tab-count">{appointments.upcoming.length}</span>
+                            </button>
+                            <button 
+                                className={`tab ${activeTab === 'past' ? 'active' : ''}`}
+                                onClick={() => setActiveTab('past')}
+                            >
+                                <Icon name="CalendarCheck" size={18} />
+                                <span>Past</span>
+                                <span className="tab-count">{appointments.past.length}</span>
+                            </button>
+                        </div>
+
+                        <div className="appointments-grid">
+                            {displayedAppointments.map((apt, i) => (
+                                <div 
+                                    key={apt.id} 
+                                    className="appointment-card"
+                                    style={{ animationDelay: `${i * 0.1}s` }}
+                                >
+                                    <div className="appointment-header">
+                                        <img src={apt.avatar} alt={apt.doctor} className="appointment-avatar" />
+                                        <div className="appointment-doctor">
+                                            <h3>{apt.doctor}</h3>
+                                            <p>{apt.specialty}</p>
+                                        </div>
+                                        <span 
+                                            className="appointment-status"
+                                            style={{ backgroundColor: `${getStatusColor(apt.status)}20`, color: getStatusColor(apt.status) }}
+                                        >
+                                            {apt.status}
+                                        </span>
+                                    </div>
+                                    <div className="appointment-details">
+                                        <div className="detail">
+                                            <Icon name="Calendar" size={16} />
+                                            <span>{apt.date}</span>
+                                        </div>
+                                        <div className="detail">
+                                            <Icon name="Clock" size={16} />
+                                            <span>{apt.time}</span>
+                                        </div>
+                                    </div>
+                                    <div className="appointment-actions">
+                                        {apt.status !== 'completed' && (
+                                            <>
+                                                <button className="action-btn primary" onClick={() => handleJoinCall(apt)}>
+                                                    <Icon name="Video" size={16} />
+                                                    <span>Join Call</span>
+                                                </button>
+                                                <button 
+                                                    type="button"
+                                                    className="action-btn secondary"
+                                                    onClick={() => onOpenMessage({ name: apt.doctor, avatar: apt.avatar, specialty: apt.specialty }, apt)}
+                                                    aria-label={`Send message to ${apt.doctor}`}
+                                                >
+                                                    <Icon name="MessageSquare" size={16} />
+                                                </button>
+                                                <button className="action-btn secondary">
+                                                    <Icon name="MoreVertical" size={16} />
+                                                </button>
+                                            </>
+                                        )}
+                                        {apt.status === 'completed' && (
+                                            <button className="action-btn primary full" onClick={() => handleViewReport(apt)}>
+                                                <Icon name="FileText" size={16} />
+                                                <span>View Report</span>
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        {appointments[activeTab].length > 3 && (
+                            <button className="view-all-btn" onClick={() => setShowAll(!showAll)}>
+                                <span>{showAll ? 'Show Less' : `View All Appointments (${appointments[activeTab].length})`}</span>
+                                <Icon name={showAll ? 'ChevronUp' : 'ArrowRight'} size={18} />
+                            </button>
+                        )}
+                        
+                        {/* Join Call Modal */}
+                        {joinCallModal.isOpen && joinCallModal.appointment && (
+                            <div className="modal-overlay" onClick={() => setJoinCallModal({ isOpen: false, appointment: null })}>
+                                <div className="join-call-modal" onClick={e => e.stopPropagation()}>
+                                    <div className="join-call-header">
+                                        <Icon name="Video" size={32} className="video-icon" />
+                                        <h3>Join Video Consultation</h3>
+                                    </div>
+                                    <div className="join-call-info">
+                                        <img src={joinCallModal.appointment.avatar} alt={joinCallModal.appointment.doctor} />
+                                        <div>
+                                            <h4>{joinCallModal.appointment.doctor}</h4>
+                                            <p>{joinCallModal.appointment.specialty}</p>
+                                            <span className="call-time">
+                                                <Icon name="Clock" size={14} />
+                                                {joinCallModal.appointment.date} at {joinCallModal.appointment.time}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div className="join-call-checklist">
+                                        <p><Icon name="CheckCircle" size={16} /> Camera and microphone ready</p>
+                                        <p><Icon name="CheckCircle" size={16} /> Stable internet connection</p>
+                                        <p><Icon name="CheckCircle" size={16} /> Quiet environment</p>
+                                    </div>
+                                    <div className="join-call-actions">
+                                        <button className="cancel-btn" onClick={() => setJoinCallModal({ isOpen: false, appointment: null })}>
+                                            Cancel
+                                        </button>
+                                        <button className="start-call-btn" onClick={startVideoCall}>
+                                            <Icon name="Video" size={18} />
+                                            Start Video Call
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </section>
+            );
+        };
+
+        // ==================== DOCTORS ====================
+        
+        const Doctors = ({ doctors, loading, onOpenSearch, onBookAppointment, favorites, onToggleFavorite, onOpenProfile, addToast }) => {
+            const [ref, isVisible] = useIntersectionObserver();
+            const [activeSpecialty, setActiveSpecialty] = useState('all');
+            const [searchQuery, setSearchQuery] = useState('');
+            const [showAll, setShowAll] = useState(false);
+            const INITIAL_DISPLAY_COUNT = 4;
+            
+            const specialties = [
+                { id: 'all', name: 'All Doctors', icon: 'Users' },
+                { id: 'cardiology', name: 'Cardiology', icon: 'Heart' },
+                { id: 'dermatology', name: 'Dermatology', icon: 'Sparkles' },
+                { id: 'neurology', name: 'Neurology', icon: 'Brain' },
+                { id: 'orthopedics', name: 'Orthopedics', icon: 'Bone' }
+            ];
+
+            const filteredDoctors = useMemo(() => {
+                let filtered = activeSpecialty === 'all' 
+                    ? doctors 
+                    : doctors.filter(d => d.specialty === activeSpecialty);
+                
+                if (searchQuery.trim()) {
+                    const query = searchQuery.toLowerCase();
+                    filtered = filtered.filter(d => 
+                        d.name.toLowerCase().includes(query) ||
+                        d.specialty.toLowerCase().includes(query)
+                    );
+                }
+                
+                return filtered;
+            }, [doctors, activeSpecialty, searchQuery]);
+            
+            const displayedDoctors = showAll 
+                ? filteredDoctors 
+                : filteredDoctors.slice(0, INITIAL_DISPLAY_COUNT);
+
+            const handleFavoriteClick = (e, doctorId, doctorName) => {
+                e.stopPropagation();
+                onToggleFavorite(doctorId);
+                const isFav = favorites.includes(doctorId);
+                addToast(isFav ? `Removed ${doctorName} from favorites` : `Added ${doctorName} to favorites`, isFav ? 'info' : 'success');
+            };
+
+            // Loading skeleton
+            if (loading) {
+                return (
+                    <section id="doctors" className="doctors-section" ref={ref}>
+                        <div className="section-container">
+                            <div className="section-header">
+                                <div className="section-badge">
+                                    <Icon name="Stethoscope" size={16} />
+                                    <span>Our Doctors</span>
+                                </div>
+                                <h2 className="section-title">Meet Our <span className="gradient-text">Expert Doctors</span></h2>
+                                <p className="section-description">Loading doctors from cloud...</p>
+                            </div>
+                            <div className="doctors-grid">
+                                {[1,2,3,4].map(i => (
+                                    <div key={i} className="doctor-card skeleton">
+                                        <div className="skeleton-avatar"></div>
+                                        <div className="skeleton-text"></div>
+                                        <div className="skeleton-text short"></div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </section>
+                );
+            }
+
+            return (
+                <section id="doctors" className="doctors-section" ref={ref}>
+                    <div className={`section-container ${isVisible ? 'animate-in' : ''}`}>
+                        <div className="section-header">
+                            <div className="section-badge">
+                                <Icon name="Stethoscope" size={16} />
+                                <span>Our Doctors</span>
+                            </div>
+                            <h2 className="section-title">Meet Our <span className="gradient-text">Expert Doctors</span></h2>
+                            <p className="section-description">
+                                Choose from our network of highly qualified and experienced medical professionals
+                            </p>
+                        </div>
+
+                        {/* Inline Search */}
+                        <div className="doctors-search-wrapper">
+                            <div className="doctors-search">
+                                <Icon name="Search" size={18} />
+                                <input
+                                    type="text"
+                                    placeholder="Search by name or specialty..."
+                                    value={searchQuery}
+                                    onChange={e => setSearchQuery(e.target.value)}
+                                />
+                                {searchQuery && (
+                                    <button onClick={() => setSearchQuery('')} className="search-clear">
+                                        <Icon name="X" size={16} />
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="specialty-filters">
+                            {specialties.map(spec => (
+                                <button
+                                    key={spec.id}
+                                    className={`filter-btn ${activeSpecialty === spec.id ? 'active' : ''}`}
+                                    onClick={() => setActiveSpecialty(spec.id)}
+                                >
+                                    <Icon name={spec.icon} size={16} />
+                                    <span>{spec.name}</span>
+                                </button>
+                            ))}
+                        </div>
+
+                        {filteredDoctors.length === 0 ? (
+                            <div className="doctors-empty">
+                                <Icon name="UserX" size={48} />
+                                <h3>No doctors found</h3>
+                                <p>Try adjusting your search or filter criteria</p>
+                                <button onClick={() => { setSearchQuery(''); setActiveSpecialty('all'); }} className="btn btn-primary">
+                                    <Icon name="RefreshCw" size={18} />
+                                    <span>Reset Filters</span>
+                                </button>
+                            </div>
+                        ) : (
+                            <div className="doctors-grid">
+                                {displayedDoctors.map((doctor, i) => (
+                                    <div 
+                                        key={doctor.id} 
+                                        className="doctor-card"
+                                        style={{ animationDelay: `${i * 0.1}s` }}
+                                    >
+                                        <div className="doctor-card-header">
+                                            <div className="doctor-avatar-wrapper">
+                                                <img src={doctor.avatar} alt={doctor.name} className="doctor-avatar" />
+                                                <span className={`availability-badge ${doctor.available ? 'available' : 'unavailable'}`}>
+                                                    {doctor.available ? 'Available' : 'Busy'}
+                                                </span>
+                                            </div>
+                                            <button 
+                                                className={`favorite-btn ${favorites.includes(doctor.id) ? 'active' : ''}`}
+                                                onClick={(e) => handleFavoriteClick(e, doctor.id, doctor.name)}
+                                                aria-label={favorites.includes(doctor.id) ? `Remove ${doctor.name} from favorites` : `Add ${doctor.name} to favorites`}
+                                            >
+                                                <Icon name={favorites.includes(doctor.id) ? "HeartFilled" : "Heart"} size={18} />
+                                            </button>
+                                        </div>
+                                        
+                                        <div className="doctor-card-body">
+                                            <h3 className="doctor-name">{doctor.name}</h3>
+                                            <p className="doctor-specialty">{doctor.specialty}</p>
+                                            
+                                            <div className="doctor-stats">
+                                                <div className="stat">
+                                                    <Icon name="Star" size={14} />
+                                                    <span>{doctor.rating}</span>
+                                                    <span className="muted">({doctor.reviews.toLocaleString()})</span>
+                                                </div>
+                                                <div className="stat">
+                                                    <Icon name="Briefcase" size={14} />
+                                                    <span>{doctor.experience}</span>
+                                                </div>
+                                            </div>
+                                            
+                                            <div className="doctor-price">
+                                                <span className="price">₹{doctor.price}</span>
+                                                <span className="per-visit">/ visit</span>
+                                            </div>
+                                        </div>
+                                        
+                                        <div className="doctor-card-footer">
+                                            <button 
+                                                className="book-btn" 
+                                                disabled={!doctor.available}
+                                                onClick={() => onBookAppointment(doctor)}
+                                            >
+                                                <Icon name="Calendar" size={16} />
+                                                <span>Book Now</span>
+                                            </button>
+                                            <button 
+                                                className="profile-btn"
+                                                onClick={() => onOpenProfile(doctor)}
+                                                aria-label={`View ${doctor.name}'s profile`}
+                                            >
+                                                <Icon name="User" size={16} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {filteredDoctors.length > INITIAL_DISPLAY_COUNT && (
+                            <button className="view-all-btn" onClick={() => setShowAll(!showAll)}>
+                                <span>{showAll ? 'Show Less' : `View All Doctors (${filteredDoctors.length})`}</span>
+                                <Icon name={showAll ? 'ChevronUp' : 'ArrowRight'} size={18} />
+                            </button>
+                        )}
+                    </div>
+                </section>
+            );
+        };
+
+        // ==================== BOOKING MODAL (CLOUD) ====================
+        
+        // ==================== SUCCESS CONFIRMATION MODAL ====================
+        
+        const SuccessConfirmation = ({ isOpen, onClose, appointmentDetails }) => {
+            useEffect(() => {
+                if (isOpen) {
+                    // Auto close after 5 seconds
+                    const timer = setTimeout(onClose, 5000);
+                    return () => clearTimeout(timer);
+                }
+            }, [isOpen, onClose]);
+            
+            if (!isOpen || !appointmentDetails) return null;
+            
+            return (
+                <div className="modal-overlay success-overlay" onClick={onClose}>
+                    <div className="success-modal" onClick={e => e.stopPropagation()}>
+                        <div className="success-icon">
+                            <Icon name="CheckCircle" size={64} />
+                        </div>
+                        <h2>Booking Confirmed!</h2>
+                        <p className="success-message">Your appointment has been successfully booked.</p>
+                        <div className="success-details">
+                            <div className="detail-row">
+                                <Icon name="User" size={18} />
+                                <span>{appointmentDetails.doctorName}</span>
+                            </div>
+                            <div className="detail-row">
+                                <Icon name="Calendar" size={18} />
+                                <span>{appointmentDetails.appointmentDate}</span>
+                            </div>
+                            <div className="detail-row">
+                                <Icon name="Clock" size={18} />
+                                <span>{appointmentDetails.appointmentTime}</span>
+                            </div>
+                        </div>
+                        <p className="success-note">A confirmation has been added to your notifications.</p>
+                        <button className="btn btn-primary success-btn" onClick={onClose}>
+                            <Icon name="Check" size={18} />
+                            Done
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+        
+        const BookingModal = ({ isOpen, onClose, doctor, addToast, cloudConnected, addNotification }) => {
+            const [formData, setFormData] = useState({
+                patientName: '',
+                patientEmail: '',
+                patientPhone: '',
+                appointmentDate: '',
+                appointmentTime: '',
+                reason: ''
+            });
+            const [isSubmitting, setIsSubmitting] = useState(false);
+            const [showSuccess, setShowSuccess] = useState(false);
+            const [successDetails, setSuccessDetails] = useState(null);
+            const [errors, setErrors] = useState({});
+            const [selectedDate, setSelectedDate] = useState(null);
+            const [currentWeekStart, setCurrentWeekStart] = useState(() => {
+                const today = new Date();
+                today.setDate(today.getDate() + 1); // Start from tomorrow
+                return today;
+            });
+            
+            // Doctor schedule configuration
+            const doctorSchedule = {
+                workingDays: [1, 2, 3, 4, 5], // Mon to Fri (0=Sun, 6=Sat)
+                morningSlots: ['09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM'],
+                afternoonSlots: ['02:00 PM', '02:30 PM', '03:00 PM', '03:30 PM', '04:00 PM', '04:30 PM'],
+                eveningSlots: ['05:00 PM', '05:30 PM', '06:00 PM'],
+                // Simulated booked slots (in real app, fetch from database)
+                bookedSlots: {
+                    '2026-03-10': ['10:00 AM', '02:30 PM'],
+                    '2026-03-11': ['09:30 AM', '11:00 AM', '03:00 PM'],
+                    '2026-03-12': ['10:30 AM'],
+                    '2026-03-13': ['09:00 AM', '02:00 PM', '04:00 PM'],
+                }
+            };
+            
+            // Generate 7 days starting from currentWeekStart
+            const getWeekDays = () => {
+                const days = [];
+                for (let i = 0; i < 7; i++) {
+                    const date = new Date(currentWeekStart);
+                    date.setDate(currentWeekStart.getDate() + i);
+                    days.push(date);
+                }
+                return days;
+            };
+            
+            const formatDate = (date) => {
+                return date.toISOString().split('T')[0];
+            };
+            
+            const formatDisplayDate = (date) => {
+                return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+            };
+            
+            const isWorkingDay = (date) => {
+                return doctorSchedule.workingDays.includes(date.getDay());
+            };
+            
+            const isSlotBooked = (dateStr, slot) => {
+                return doctorSchedule.bookedSlots[dateStr]?.includes(slot) || false;
+            };
+            
+            const getAllSlots = () => {
+                return [...doctorSchedule.morningSlots, ...doctorSchedule.afternoonSlots, ...doctorSchedule.eveningSlots];
+            };
+            
+            const getAvailableSlotsCount = (dateStr) => {
+                if (!isWorkingDay(new Date(dateStr))) return 0;
+                const bookedCount = doctorSchedule.bookedSlots[dateStr]?.length || 0;
+                return getAllSlots().length - bookedCount;
+            };
+            
+            const handleDateSelect = (date) => {
+                const dateStr = formatDate(date);
+                setSelectedDate(dateStr);
+                setFormData(prev => ({ ...prev, appointmentDate: dateStr, appointmentTime: '' }));
+            };
+            
+            const handleTimeSelect = (slot) => {
+                setFormData(prev => ({ ...prev, appointmentTime: slot }));
+            };
+            
+            const navigateWeek = (direction) => {
+                const newStart = new Date(currentWeekStart);
+                newStart.setDate(newStart.getDate() + (direction * 7));
+                // Don't allow going to past weeks
+                const tomorrow = new Date();
+                tomorrow.setDate(tomorrow.getDate() + 1);
+                if (newStart >= tomorrow) {
+                    setCurrentWeekStart(newStart);
+                }
+            };
+            
+            const validateForm = () => {
+                const newErrors = {};
+                if (!formData.patientName.trim()) newErrors.patientName = 'Name is required';
+                if (!formData.patientEmail.trim()) newErrors.patientEmail = 'Email is required';
+                else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.patientEmail)) {
+                    newErrors.patientEmail = 'Please enter a valid email';
+                }
+                if (!formData.patientPhone.trim()) newErrors.patientPhone = 'Phone is required';
+                if (!formData.appointmentDate) newErrors.appointmentDate = 'Please select a date';
+                if (!formData.appointmentTime) newErrors.appointmentTime = 'Please select a time slot';
+                setErrors(newErrors);
+                return Object.keys(newErrors).length === 0;
+            };
+            
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                if (!validateForm()) {
+                    addToast('Please fill in all required fields', 'error');
+                    return;
+                }
+                
+                setIsSubmitting(true);
+                
+                try {
+                    const appointmentData = {
+                        patientName: formData.patientName,
+                        patientEmail: formData.patientEmail,
+                        patientPhone: formData.patientPhone,
+                        doctorId: doctor.id,
+                        doctorName: doctor.name,
+                        doctorSpecialty: doctor.specialty,
+                        appointmentDate: formData.appointmentDate,
+                        appointmentTime: formData.appointmentTime,
+                        reason: formData.reason,
+                        price: doctor.price
+                    };
+                    
+                    if (cloudConnected && typeof CloudDatabase !== 'undefined') {
+                        const existingPatient = await CloudDatabase.getPatientByEmail(formData.patientEmail);
+                        
+                        if (!existingPatient) {
+                            await CloudDatabase.registerPatient({
+                                name: formData.patientName,
+                                email: formData.patientEmail,
+                                phone: formData.patientPhone
+                            });
+                        }
+                        
+                        const appointmentId = await CloudDatabase.bookAppointment(appointmentData);
+                        
+                        if (appointmentId) {
+                            addToast(`✅ Appointment booked successfully!`, 'success');
+                        } else {
+                            throw new Error('Failed to save appointment');
+                        }
+                    } else {
+                        // Simulate booking in local mode
+                        await new Promise(resolve => setTimeout(resolve, 1000));
+                        
+                        // Save to localStorage for local mode
+                        const existingAppointments = JSON.parse(localStorage.getItem('healthcare_appointments') || '[]');
+                        existingAppointments.push({
+                            ...appointmentData,
+                            id: 'apt_' + Date.now(),
+                            status: 'confirmed',
+                            createdAt: new Date().toISOString()
+                        });
+                        localStorage.setItem('healthcare_appointments', JSON.stringify(existingAppointments));
+                        
+                        addToast('✅ Appointment booked successfully!', 'success');
+                    }
+                    
+                    // Add notification
+                    if (addNotification) {
+                        addNotification({
+                            id: Date.now(),
+                            message: `Appointment with ${doctor.name} confirmed for ${formData.appointmentDate} at ${formData.appointmentTime}`,
+                            type: 'success',
+                            icon: 'CalendarCheck',
+                            time: 'Just now'
+                        });
+                    }
+                    
+                    // Show success confirmation
+                    setSuccessDetails(appointmentData);
+                    setShowSuccess(true);
+                    
+                    setFormData({
+                        patientName: '', patientEmail: '', patientPhone: '',
+                        appointmentDate: '', appointmentTime: '', reason: ''
+                    });
+                    setSelectedDate(null);
+                    
+                } catch (error) {
+                    console.error('Booking error:', error);
+                    addToast('❌ Failed to book appointment. Please try again.', 'error');
+                } finally {
+                    setIsSubmitting(false);
+                }
+            };
+            
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+                if (errors[name]) setErrors(prev => ({ ...prev, [name]: '' }));
+            };
+            
+            const handleSuccessClose = () => {
+                setShowSuccess(false);
+                setSuccessDetails(null);
+                onClose();
+            };
+            
+            if (!isOpen || !doctor) return null;
+            
+            // If success is showing, only render the success confirmation
+            if (showSuccess && successDetails) {
+                return (
+                    <SuccessConfirmation 
+                        isOpen={showSuccess} 
+                        onClose={handleSuccessClose} 
+                        appointmentDetails={successDetails}
+                    />
+                );
+            }
+            
+            const weekDays = getWeekDays();
+            
+            return (
+                <div className="modal-overlay" onClick={onClose}>
+                    <div className="booking-modal booking-modal-large" onClick={e => e.stopPropagation()}>
+                        <button type="button" className="modal-close-btn" onClick={onClose}>
+                            <Icon name="X" size={24} />
+                        </button>
+                        
+                        <div className="booking-modal-header">
+                            <div className="booking-doctor-info">
+                                <img src={doctor.avatar} alt={doctor.name} className="booking-doctor-avatar" />
+                                <div>
+                                    <h3>{doctor.name}</h3>
+                                    <p>{doctor.specialty}</p>
+                                    <div className="booking-price">
+                                        <Icon name="IndianRupee" size={16} />
+                                        <span>₹{doctor.price} / consultation</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className={`cloud-badge ${cloudConnected ? 'connected' : ''}`}>
+                                <Icon name={cloudConnected ? "Cloud" : "CloudOff"} size={14} />
+                                <span>{cloudConnected ? "Cloud Sync" : "Local"}</span>
+                            </div>
+                        </div>
+                        
+                        <div className="booking-content">
+                            {/* Schedule Section */}
+                            <div className="schedule-section">
+                                <div className="schedule-header">
+                                    <h4><Icon name="Calendar" size={18} /> Select Date & Time</h4>
+                                    <div className="week-navigation">
+                                        <button type="button" onClick={() => navigateWeek(-1)} className="nav-btn">
+                                            <Icon name="ChevronLeft" size={18} />
+                                        </button>
+                                        <span className="week-label">
+                                            {formatDisplayDate(weekDays[0])} - {formatDisplayDate(weekDays[6])}
+                                        </span>
+                                        <button type="button" onClick={() => navigateWeek(1)} className="nav-btn">
+                                            <Icon name="ChevronRight" size={18} />
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                {/* Weekly Calendar */}
+                                <div className="week-calendar">
+                                    {weekDays.map(date => {
+                                        const dateStr = formatDate(date);
+                                        const isWorking = isWorkingDay(date);
+                                        const isSelected = selectedDate === dateStr;
+                                        const availableCount = getAvailableSlotsCount(dateStr);
+                                        
+                                        return (
+                                            <button
+                                                key={dateStr}
+                                                type="button"
+                                                className={`day-card ${isSelected ? 'selected' : ''} ${!isWorking ? 'unavailable' : ''}`}
+                                                onClick={() => isWorking && handleDateSelect(date)}
+                                                disabled={!isWorking}
+                                            >
+                                                <span className="day-name">{date.toLocaleDateString('en-US', { weekday: 'short' })}</span>
+                                                <span className="day-number">{date.getDate()}</span>
+                                                <span className="day-month">{date.toLocaleDateString('en-US', { month: 'short' })}</span>
+                                                {isWorking ? (
+                                                    <span className="slots-available">{availableCount} slots</span>
+                                                ) : (
+                                                    <span className="day-off">Off</span>
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                                
+                                {/* Time Slots */}
+                                {selectedDate && (
+                                    <div className="time-slots-section">
+                                        <h5><Icon name="Clock" size={16} /> Available Time Slots for {new Date(selectedDate).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</h5>
+                                        
+                                        <div className="time-period">
+                                            <span className="period-label">Morning</span>
+                                            <div className="slots-grid">
+                                                {doctorSchedule.morningSlots.map(slot => {
+                                                    const isBooked = isSlotBooked(selectedDate, slot);
+                                                    const isSelected = formData.appointmentTime === slot;
+                                                    return (
+                                                        <button
+                                                            key={slot}
+                                                            type="button"
+                                                            className={`time-slot ${isSelected ? 'selected' : ''} ${isBooked ? 'booked' : ''}`}
+                                                            onClick={() => !isBooked && handleTimeSelect(slot)}
+                                                            disabled={isBooked}
+                                                        >
+                                                            {slot}
+                                                            {isBooked && <span className="booked-label">Booked</span>}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                        
+                                        <div className="time-period">
+                                            <span className="period-label">Afternoon</span>
+                                            <div className="slots-grid">
+                                                {doctorSchedule.afternoonSlots.map(slot => {
+                                                    const isBooked = isSlotBooked(selectedDate, slot);
+                                                    const isSelected = formData.appointmentTime === slot;
+                                                    return (
+                                                        <button
+                                                            key={slot}
+                                                            type="button"
+                                                            className={`time-slot ${isSelected ? 'selected' : ''} ${isBooked ? 'booked' : ''}`}
+                                                            onClick={() => !isBooked && handleTimeSelect(slot)}
+                                                            disabled={isBooked}
+                                                        >
+                                                            {slot}
+                                                            {isBooked && <span className="booked-label">Booked</span>}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                        
+                                        <div className="time-period">
+                                            <span className="period-label">Evening</span>
+                                            <div className="slots-grid">
+                                                {doctorSchedule.eveningSlots.map(slot => {
+                                                    const isBooked = isSlotBooked(selectedDate, slot);
+                                                    const isSelected = formData.appointmentTime === slot;
+                                                    return (
+                                                        <button
+                                                            key={slot}
+                                                            type="button"
+                                                            className={`time-slot ${isSelected ? 'selected' : ''} ${isBooked ? 'booked' : ''}`}
+                                                            onClick={() => !isBooked && handleTimeSelect(slot)}
+                                                            disabled={isBooked}
+                                                        >
+                                                            {slot}
+                                                            {isBooked && <span className="booked-label">Booked</span>}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                        
+                                        <div className="slots-legend">
+                                            <span><span className="legend-dot available"></span> Available</span>
+                                            <span><span className="legend-dot selected"></span> Selected</span>
+                                            <span><span className="legend-dot booked"></span> Booked</span>
+                                        </div>
+                                    </div>
+                                )}
+                                
+                                {!selectedDate && (
+                                    <div className="select-date-prompt">
+                                        <Icon name="Calendar" size={32} />
+                                        <p>Please select a date to view available time slots</p>
+                                    </div>
+                                )}
+                            </div>
+                            
+                            {/* Patient Info Form */}
+                            <form className="booking-form" onSubmit={handleSubmit}>
+                                <h4>Patient Information</h4>
+                                
+                                <div className={`form-group ${errors.patientName ? 'has-error' : ''}`}>
+                                    <label htmlFor="patientName">Full Name *</label>
+                                    <input
+                                        type="text"
+                                        id="patientName"
+                                        name="patientName"
+                                        value={formData.patientName}
+                                        onChange={handleChange}
+                                        placeholder="Enter your full name"
+                                    />
+                                    {errors.patientName && <span className="error-message">{errors.patientName}</span>}
+                                </div>
+                                
+                                <div className={`form-group ${errors.patientEmail ? 'has-error' : ''}`}>
+                                    <label htmlFor="patientEmail">Email *</label>
+                                    <input
+                                        type="email"
+                                        id="patientEmail"
+                                        name="patientEmail"
+                                        value={formData.patientEmail}
+                                        onChange={handleChange}
+                                        placeholder="your@email.com"
+                                    />
+                                    {errors.patientEmail && <span className="error-message">{errors.patientEmail}</span>}
+                                </div>
+                                
+                                <div className={`form-group ${errors.patientPhone ? 'has-error' : ''}`}>
+                                    <label htmlFor="patientPhone">Phone Number *</label>
+                                    <input
+                                        type="tel"
+                                        id="patientPhone"
+                                        name="patientPhone"
+                                        value={formData.patientPhone}
+                                        onChange={handleChange}
+                                        placeholder="+91 98765 43210"
+                                    />
+                                    {errors.patientPhone && <span className="error-message">{errors.patientPhone}</span>}
+                                </div>
+                                
+                                <div className="form-group">
+                                    <label htmlFor="reason">Reason for Visit (Optional)</label>
+                                    <textarea
+                                        id="reason"
+                                        name="reason"
+                                        value={formData.reason}
+                                        onChange={handleChange}
+                                        placeholder="Describe your symptoms..."
+                                        rows={2}
+                                    />
+                                </div>
+                                
+                                {/* Selected Appointment Summary */}
+                                {formData.appointmentDate && formData.appointmentTime && (
+                                    <div className="appointment-summary">
+                                        <h5><Icon name="CalendarCheck" size={16} /> Appointment Summary</h5>
+                                        <div className="summary-details">
+                                            <div className="summary-item">
+                                                <Icon name="Calendar" size={14} />
+                                                <span>{new Date(formData.appointmentDate).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</span>
+                                            </div>
+                                            <div className="summary-item">
+                                                <Icon name="Clock" size={14} />
+                                                <span>{formData.appointmentTime}</span>
+                                            </div>
+                                            <div className="summary-item">
+                                                <Icon name="IndianRupee" size={14} />
+                                                <span>₹{doctor.price}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                                
+                                <button type="submit" className="booking-submit-btn" disabled={isSubmitting || !formData.appointmentDate || !formData.appointmentTime}>
+                                    {isSubmitting ? (
+                                        <>
+                                            <div className="spinner"></div>
+                                            <span>Booking...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Icon name="CalendarCheck" size={18} />
+                                            <span>Confirm Booking</span>
+                                        </>
+                                    )}
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // ==================== SERVICES ====================
+        
+        const Services = () => {
+            const [ref, isVisible] = useIntersectionObserver();
+            
+            const services = [
+                { icon: "Video", title: "Video Consultation", description: "Connect with doctors through HD video calls from anywhere", color: "#10b981" },
+                { icon: "Calendar", title: "Easy Scheduling", description: "Book appointments 24/7 with our smart scheduling system", color: "#6366f1" },
+                { icon: "FileText", title: "Digital Records", description: "Access your complete medical history anytime, anywhere", color: "#f59e0b" },
+                { icon: "Shield", title: "Secure & Private", description: "Your health data is protected with enterprise-grade security", color: "#ec4899" },
+                { icon: "Clock", title: "24/7 Support", description: "Get assistance anytime with our round-the-clock support team", color: "#8b5cf6" },
+                { icon: "Pill", title: "E-Prescriptions", description: "Receive digital prescriptions directly to your pharmacy", color: "#06b6d4" }
+            ];
+
+            return (
+                <section id="services" className="services-section" ref={ref} aria-labelledby="services-title">
+                    <div className={`section-container ${isVisible ? 'animate-in' : ''}`}>
+                        <div className="section-header">
+                            <div className="section-badge" aria-hidden="true">
+                                <Icon name="Zap" size={16} />
+                                <span>Our Services</span>
+                            </div>
+                            <h2 id="services-title" className="section-title">Why Choose <span className="gradient-text">HealthCare</span></h2>
+                            <p className="section-description">
+                                Experience healthcare reimagined with our comprehensive suite of services
+                            </p>
+                        </div>
+
+                        <div className="services-grid" role="list">
+                            {services.map((service, i) => (
+                                <article 
+                                    key={service.title} 
+                                    className="service-card"
+                                    style={{ animationDelay: `${i * 0.1}s` }}
+                                    role="listitem"
+                                    aria-labelledby={`service-${i}-title`}
+                                >
+                                    <div 
+                                        className="service-icon"
+                                        style={{ backgroundColor: `${service.color}15`, color: service.color }}
+                                        aria-hidden="true"
+                                    >
+                                        <Icon name={service.icon} size={28} />
+                                    </div>
+                                    <h3 id={`service-${i}-title`} className="service-title">{service.title}</h3>
+                                    <p className="service-description">{service.description}</p>
+                                    <a href="#" className="service-link" aria-label={`Learn more about ${service.title}`}>
+                                        <span>Learn more</span>
+                                        <Icon name="ArrowRight" size={16} aria-hidden="true" />
+                                    </a>
+                                </article>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+            );
+        };
+
+        // ==================== CONTACT FORM ====================
+        
+        const Contact = ({ addToast, cloudConnected }) => {
+            const [ref, isVisible] = useIntersectionObserver();
+            const [formData, setFormData] = useState({
+                name: '',
+                email: '',
+                phone: '',
+                subject: '',
+                message: ''
+            });
+            const [isSubmitting, setIsSubmitting] = useState(false);
+            const [errors, setErrors] = useState({});
+
+            const validateForm = () => {
+                const newErrors = {};
+                if (!formData.name.trim()) newErrors.name = 'Name is required';
+                if (!formData.email.trim()) newErrors.email = 'Email is required';
+                else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+                    newErrors.email = 'Please enter a valid email';
+                }
+                if (!formData.message.trim()) newErrors.message = 'Message is required';
+                setErrors(newErrors);
+                return Object.keys(newErrors).length === 0;
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                if (!validateForm()) {
+                    addToast('Please fill in all required fields', 'error');
+                    return;
+                }
+
+                setIsSubmitting(true);
+                
+                try {
+                    if (cloudConnected && typeof CloudDatabase !== 'undefined') {
+                        // Save to Firebase Cloud
+                        const inquiryId = await CloudDatabase.saveContactInquiry({
+                            name: formData.name,
+                            email: formData.email,
+                            phone: formData.phone,
+                            subject: formData.subject,
+                            message: formData.message
+                        });
+                        
+                        if (inquiryId) {
+                            addToast('✅ Message saved to cloud! We\'ll get back to you soon.', 'success');
+                        } else {
+                            throw new Error('Failed to save inquiry');
+                        }
+                    } else {
+                        // Simulate local save
+                        await new Promise(resolve => setTimeout(resolve, 1500));
+                        addToast('Message sent! (Local mode - configure Firebase for cloud storage)', 'success');
+                    }
+                    
+                    setFormData({ name: '', email: '', phone: '', subject: '', message: '' });
+                } catch (error) {
+                    console.error('Submit error:', error);
+                    addToast('❌ Failed to send message. Please try again.', 'error');
+                } finally {
+                    setIsSubmitting(false);
+                }
+            };
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+                if (errors[name]) {
+                    setErrors(prev => ({ ...prev, [name]: '' }));
+                }
+            };
+
+            const contactInfo = [
+                { icon: 'MapPin', title: 'Visit Us', lines: ['42 MG Road, Bandra West', 'Mumbai, Maharashtra 400050'] },
+                { icon: 'Phone', title: 'Call Us', lines: ['+91 22 2651 4567', '+91 98765 43210'] },
+                { icon: 'Mail', title: 'Email Us', lines: ['support@healthcare.in', 'appointments@healthcare.in'] },
+                { icon: 'Clock', title: 'Working Hours', lines: ['Mon - Sat: 8:00 AM - 9:00 PM', 'Sunday: 10:00 AM - 6:00 PM'] }
+            ];
+
+            return (
+                <section id="contact" className="contact-section" ref={ref}>
+                    <div className={`section-container ${isVisible ? 'animate-in' : ''}`}>
+                        <div className="section-header">
+                            <div className="section-badge">
+                                <Icon name="MessageCircle" size={16} />
+                                <span>Contact Us</span>
+                            </div>
+                            <h2 className="section-title">Get In <span className="gradient-text">Touch</span></h2>
+                            <p className="section-description">
+                                Have questions? We'd love to hear from you. Send us a message and we'll respond as soon as possible.
+                            </p>
+                        </div>
+
+                        <div className="contact-wrapper">
+                            <div className="contact-info">
+                                {contactInfo.map((info, i) => (
+                                    <div key={info.title} className="contact-info-card" style={{ animationDelay: `${i * 0.1}s` }}>
+                                        <div className="contact-info-icon">
+                                            <Icon name={info.icon} size={24} />
+                                        </div>
+                                        <div className="contact-info-content">
+                                            <h4>{info.title}</h4>
+                                            {info.lines.map((line, j) => (
+                                                <p key={j}>{line}</p>
+                                            ))}
+                                        </div>
+                                    </div>
+                                ))}
+                                
+                                <div className="contact-map">
+                                    <div className="map-placeholder">
+                                        <Icon name="Map" size={40} />
+                                        <span>Interactive Map</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <form className="contact-form" onSubmit={handleSubmit} aria-label="Contact form">
+                                <h3 className="form-title">Send us a Message</h3>
+                                
+                                <div className="form-row">
+                                    <div className={`form-group ${errors.name ? 'has-error' : ''}`}>
+                                        <label htmlFor="name">
+                                            Full Name <span className="required" aria-hidden="true">*</span>
+                                        </label>
+                                        <div className="input-wrapper">
+                                            <Icon name="User" size={18} aria-hidden="true" />
+                                            <input
+                                                type="text"
+                                                id="name"
+                                                name="name"
+                                                value={formData.name}
+                                                onChange={handleChange}
+                                                placeholder="John Doe"
+                                                aria-required="true"
+                                                aria-invalid={errors.name ? "true" : "false"}
+                                                aria-describedby={errors.name ? "name-error" : undefined}
+                                            />
+                                        </div>
+                                        {errors.name && <span id="name-error" className="error-message" role="alert">{errors.name}</span>}
+                                    </div>
+                                    
+                                    <div className={`form-group ${errors.email ? 'has-error' : ''}`}>
+                                        <label htmlFor="email">
+                                            Email Address <span className="required" aria-hidden="true">*</span>
+                                        </label>
+                                        <div className="input-wrapper">
+                                            <Icon name="Mail" size={18} aria-hidden="true" />
+                                            <input
+                                                type="email"
+                                                id="email"
+                                                name="email"
+                                                value={formData.email}
+                                                onChange={handleChange}
+                                                placeholder="john@example.com"
+                                                aria-required="true"
+                                                aria-invalid={errors.email ? "true" : "false"}
+                                                aria-describedby={errors.email ? "email-error" : undefined}
+                                            />
+                                        </div>
+                                        {errors.email && <span id="email-error" className="error-message" role="alert">{errors.email}</span>}
+                                    </div>
+                                </div>
+
+                                <div className="form-row">
+                                    <div className="form-group">
+                                        <label htmlFor="phone">Phone Number</label>
+                                        <div className="input-wrapper">
+                                            <Icon name="Phone" size={18} />
+                                            <input
+                                                type="tel"
+                                                id="phone"
+                                                name="phone"
+                                                value={formData.phone}
+                                                onChange={handleChange}
+                                                placeholder="+1 (555) 000-0000"
+                                            />
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="form-group">
+                                        <label htmlFor="subject">Subject</label>
+                                        <div className="input-wrapper">
+                                            <Icon name="FileText" size={18} />
+                                            <select
+                                                id="subject"
+                                                name="subject"
+                                                value={formData.subject}
+                                                onChange={handleChange}
+                                            >
+                                                <option value="">Select a subject</option>
+                                                <option value="appointment">Book an Appointment</option>
+                                                <option value="inquiry">General Inquiry</option>
+                                                <option value="feedback">Feedback</option>
+                                                <option value="support">Technical Support</option>
+                                                <option value="billing">Billing Question</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className={`form-group full ${errors.message ? 'has-error' : ''}`}>
+                                    <label htmlFor="message">
+                                        Your Message <span className="required" aria-hidden="true">*</span>
+                                    </label>
+                                    <div className="input-wrapper textarea">
+                                        <Icon name="MessageSquare" size={18} aria-hidden="true" />
+                                        <textarea
+                                            id="message"
+                                            name="message"
+                                            value={formData.message}
+                                            onChange={handleChange}
+                                            placeholder="Tell us how we can help you..."
+                                            rows={5}
+                                            aria-required="true"
+                                            aria-invalid={errors.message ? "true" : "false"}
+                                            aria-describedby={errors.message ? "message-error" : undefined}
+                                        />
+                                    </div>
+                                    {errors.message && <span id="message-error" className="error-message" role="alert">{errors.message}</span>}
+                                </div>
+
+                                <button 
+                                    type="submit" 
+                                    className="submit-btn" 
+                                    disabled={isSubmitting}
+                                    aria-busy={isSubmitting}
+                                >
+                                    {isSubmitting ? (
+                                        <>
+                                            <span className="spinner" aria-hidden="true"></span>
+                                            <span>Sending...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Icon name="Send" size={18} aria-hidden="true" />
+                                            <span>Send Message</span>
+                                        </>
+                                    )}
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </section>
+            );
+        };
+
+        // ==================== FOOTER ====================
+        
+        const Footer = () => {
+            const links = {
+                company: ['About Us', 'Careers', 'Press', 'Blog'],
+                support: ['Help Center', 'Contact Us', 'Privacy Policy', 'Terms of Service'],
+                services: ['Find a Doctor', 'Book Appointment', 'Video Consultation', 'Health Records']
+            };
+
+            return (
+                <footer className="footer" role="contentinfo">
+                    <div className="footer-container">
+                        <div className="footer-main">
+                            <div className="footer-brand">
+                                <a href="#home" className="logo" aria-label="HealthCare - Return to homepage">
+                                    <div className="logo-icon" aria-hidden="true">
+                                        <Icon name="Heart" size={24} />
+                                    </div>
+                                    <span className="logo-text">HealthCare</span>
+                                </a>
+                                <p className="footer-description">
+                                    Your trusted partner in healthcare. Book appointments, consult doctors, 
+                                    and manage your health - all in one place.
+                                </p>
+                                <div className="social-links" role="list" aria-label="Social media links">
+                                    {['Facebook', 'Twitter', 'Instagram', 'Linkedin'].map(social => (
+                                        <a key={social} href="#" className="social-link" role="listitem" aria-label={`Follow us on ${social}`}>
+                                            <Icon name={social} size={20} aria-hidden="true" />
+                                        </a>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="footer-links">
+                                <nav className="footer-column" aria-label="Company links">
+                                    <h4>Company</h4>
+                                    <ul role="list">
+                                        {links.company.map(link => (
+                                            <li key={link} role="listitem"><a href="#">{link}</a></li>
+                                        ))}
+                                    </ul>
+                                </nav>
+                                <nav className="footer-column" aria-label="Support links">
+                                    <h4>Support</h4>
+                                    <ul role="list">
+                                        {links.support.map(link => (
+                                            <li key={link} role="listitem"><a href="#">{link}</a></li>
+                                        ))}
+                                    </ul>
+                                </nav>
+                                <nav className="footer-column" aria-label="Services links">
+                                    <h4>Services</h4>
+                                    <ul role="list">
+                                        {links.services.map(link => (
+                                            <li key={link} role="listitem"><a href="#">{link}</a></li>
+                                        ))}
+                                    </ul>
+                                </nav>
+                            </div>
+                        </div>
+
+                        <div className="footer-bottom">
+                            <p>&copy; 2026 HealthCare. All rights reserved.</p>
+                            <div className="footer-badges">
+                                <span className="badge">
+                                    <Icon name="Shield" size={14} />
+                                    <span>HIPAA Compliant</span>
+                                </span>
+                                <span className="badge">
+                                    <Icon name="Lock" size={14} />
+                                    <span>SSL Secured</span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </footer>
+            );
+        };
+
+        // ==================== PROFILE MODAL ====================
+        
+        const ProfileModal = ({ isOpen, onClose, doctor, onBookAppointment, addToast }) => {
+            if (!isOpen || !doctor) return null;
+            
+            return (
+                <div className="modal-overlay" onClick={onClose}>
+                    <div className="profile-modal" onClick={e => e.stopPropagation()}>
+                        <button className="modal-close-btn" onClick={onClose}>
+                            <Icon name="X" size={24} />
+                        </button>
+                        
+                        <div className="profile-modal-content">
+                            <div className="profile-header">
+                                <img src={doctor.avatar} alt={doctor.name} className="profile-avatar" />
+                                <div className="profile-info">
+                                    <h2>{doctor.name}</h2>
+                                    <p className="profile-specialty">{doctor.specialty}</p>
+                                    <div className="profile-rating">
+                                        <Icon name="Star" size={16} />
+                                        <span>{doctor.rating}</span>
+                                        <span className="muted">({doctor.reviews?.toLocaleString()} reviews)</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div className="profile-details">
+                                <div className="profile-detail-item">
+                                    <Icon name="Briefcase" size={18} />
+                                    <div>
+                                        <span className="detail-label">Experience</span>
+                                        <span className="detail-value">{doctor.experience}</span>
+                                    </div>
+                                </div>
+                                <div className="profile-detail-item">
+                                    <Icon name="IndianRupee" size={18} />
+                                    <div>
+                                        <span className="detail-label">Consultation Fee</span>
+                                        <span className="detail-value">₹{doctor.price}</span>
+                                    </div>
+                                </div>
+                                <div className="profile-detail-item">
+                                    <Icon name="Clock" size={18} />
+                                    <div>
+                                        <span className="detail-label">Availability</span>
+                                        <span className={`detail-value ${doctor.available ? 'available' : 'unavailable'}`}>
+                                            {doctor.available ? 'Available Now' : 'Currently Unavailable'}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div className="profile-bio">
+                                <h4>About</h4>
+                                <p>{doctor.bio || `${doctor.name} is an experienced ${doctor.specialty} specialist with ${doctor.experience} of clinical practice. Known for comprehensive patient care and advanced treatment approaches.`}</p>
+                            </div>
+                            
+                            <div className="profile-actions">
+                                <button 
+                                    className="btn btn-primary" 
+                                    onClick={() => { onClose(); onBookAppointment(doctor); }}
+                                    disabled={!doctor.available}
+                                >
+                                    <Icon name="Calendar" size={18} />
+                                    <span>Book Appointment</span>
+                                </button>
+                                <button className="btn btn-secondary" onClick={onClose}>
+                                    <Icon name="X" size={18} />
+                                    <span>Close</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // ==================== MESSAGE MODAL ====================
+        
+        const MessageModal = ({ isOpen, onClose, doctor, appointment, addToast }) => {
+            const [message, setMessage] = useState('');
+            const [isSending, setIsSending] = useState(false);
+            const [chatHistory, setChatHistory] = useState([
+                { id: 1, sender: 'system', text: 'Chat started. You can send messages to the doctor here.' }
+            ]);
+            const chatEndRef = useRef(null);
+            const inputRef = useRef(null);
+            
+            // Scroll to bottom when new messages arrive
+            useEffect(() => {
+                if (chatEndRef.current) {
+                    chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
+                }
+            }, [chatHistory]);
+            
+            // Focus input when modal opens
+            useEffect(() => {
+                if (isOpen && inputRef.current) {
+                    inputRef.current.focus();
+                }
+            }, [isOpen]);
+            
+            const handleSend = async () => {
+                if (!message.trim()) return;
+                
+                setIsSending(true);
+                const newMessage = {
+                    id: Date.now(),
+                    sender: 'user',
+                    text: message,
+                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                };
+                
+                setChatHistory(prev => [...prev, newMessage]);
+                setMessage('');
+                
+                // Simulate sending and response
+                setTimeout(() => {
+                    const autoReply = {
+                        id: Date.now() + 1,
+                        sender: 'doctor',
+                        text: `Thank you for your message. ${doctor?.name || 'The doctor'} will respond shortly.`,
+                        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    };
+                    setChatHistory(prev => [...prev, autoReply]);
+                    setIsSending(false);
+                    addToast('Message sent successfully!', 'success');
+                }, 1000);
+            };
+            
+            const handleKeyDown = (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSend();
+                }
+            };
+            
+            if (!isOpen) return null;
+            
+            return (
+                <div className="modal-overlay" onClick={onClose} style={{ alignItems: 'center', paddingTop: '0' }}>
+                    <div className="message-modal" onClick={e => e.stopPropagation()}>
+                        <div className="message-modal-header">
+                            <div className="message-doctor-info">
+                                {doctor && doctor.avatar && <img src={doctor.avatar} alt={doctor.name} className="message-avatar" />}
+                                <div>
+                                    <h3>{doctor?.name || appointment?.doctor || 'Support'}</h3>
+                                    <span className="online-status">
+                                        <span className="status-dot"></span>
+                                        Online
+                                    </span>
+                                </div>
+                            </div>
+                            <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close message">
+                                <Icon name="X" size={24} />
+                            </button>
+                        </div>
+                        
+                        <div className="message-chat-area">
+                            {chatHistory.map(msg => (
+                                <div key={msg.id} className={`chat-message ${msg.sender}`}>
+                                    <div className="message-bubble">
+                                        <p>{msg.text}</p>
+                                        {msg.time && <span className="message-time">{msg.time}</span>}
+                                    </div>
+                                </div>
+                            ))}
+                            <div ref={chatEndRef} />
+                        </div>
+                        
+                        <div className="message-input-area">
+                            <input
+                                ref={inputRef}
+                                type="text"
+                                placeholder="Type your message..."
+                                value={message}
+                                onChange={(e) => setMessage(e.target.value)}
+                                onKeyDown={handleKeyDown}
+                                disabled={isSending}
+                                autoComplete="off"
+                            />
+                            <button 
+                                type="button"
+                                className="send-btn" 
+                                onClick={handleSend}
+                                disabled={!message.trim() || isSending}
+                                aria-label="Send message"
+                            >
+                                {isSending ? (
+                                    <div className="spinner"></div>
+                                ) : (
+                                    <Icon name="Send" size={18} />
+                                )}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // ==================== NOTIFICATIONS PANEL ====================
+        
+        const NotificationsPanel = ({ isOpen, onClose, notifications, onClearAll }) => {
+            if (!isOpen) return null;
+            
+            return (
+                <div className="notifications-panel">
+                    <div className="notifications-header">
+                        <h3>Notifications</h3>
+                        {notifications.length > 0 && (
+                            <button className="clear-all-btn" onClick={onClearAll}>
+                                Clear All
+                            </button>
+                        )}
+                        <button className="close-btn" onClick={onClose}>
+                            <Icon name="X" size={18} />
+                        </button>
+                    </div>
+                    <div className="notifications-list">
+                        {notifications.length === 0 ? (
+                            <div className="no-notifications">
+                                <Icon name="Bell" size={32} />
+                                <p>No new notifications</p>
+                            </div>
+                        ) : (
+                            notifications.map(notif => (
+                                <div key={notif.id} className={`notification-item ${notif.type}`}>
+                                    <div className="notification-icon">
+                                        <Icon name={notif.icon || 'Bell'} size={18} />
+                                    </div>
+                                    <div className="notification-content">
+                                        <p>{notif.message}</p>
+                                        <span className="notification-time">{notif.time}</span>
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // ==================== MAIN APP ====================
+        
+        const App = () => {
+            const [isSearchOpen, setIsSearchOpen] = useState(false);
+            const [isBookingOpen, setIsBookingOpen] = useState(false);
+            const [isProfileOpen, setIsProfileOpen] = useState(false);
+            const [isMessageOpen, setIsMessageOpen] = useState(false);
+            const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+            const [selectedDoctor, setSelectedDoctor] = useState(null);
+            const [selectedAppointment, setSelectedAppointment] = useState(null);
+            const [toasts, setToasts] = useState([]);
+            const [doctors, setDoctors] = useState([]);
+            const [loading, setLoading] = useState(true);
+            const [cloudConnected, setCloudConnected] = useState(false);
+            const [favorites, setFavorites] = useState(() => {
+                const saved = localStorage.getItem('healthcare-favorites');
+                return saved ? JSON.parse(saved) : [];
+            });
+            const [notifications, setNotifications] = useState([
+                { id: 1, message: 'Your appointment with Dr. Rajesh Kumar is confirmed for Mar 15', type: 'success', icon: 'CalendarCheck', time: '5 min ago' },
+                { id: 2, message: 'Reminder: Health checkup scheduled tomorrow', type: 'info', icon: 'Clock', time: '1 hour ago' },
+                { id: 3, message: 'New doctor Dr. Meera Singh has joined our network', type: 'info', icon: 'UserPlus', time: '2 hours ago' }
+            ]);
+
+            // Default local doctors data (fallback when cloud not configured)
+            const localDoctors = [
+                { id: 1, name: "Dr. Priya Sharma", specialty: "cardiology", rating: 4.9, reviews: 2547, experience: "15 years", available: true, avatar: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=200&h=200&fit=crop", price: 500 },
+                { id: 2, name: "Dr. Rajesh Kumar", specialty: "neurology", rating: 4.8, reviews: 1823, experience: "12 years", available: true, avatar: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop", price: 600 },
+                { id: 3, name: "Dr. Anjali Mehta", specialty: "dermatology", rating: 4.9, reviews: 3201, experience: "10 years", available: false, avatar: "https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=200&h=200&fit=crop", price: 400 },
+                { id: 4, name: "Dr. Vikram Singh", specialty: "orthopedics", rating: 4.7, reviews: 1456, experience: "18 years", available: true, avatar: "https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=200&h=200&fit=crop", price: 550 },
+                { id: 5, name: "Dr. Sneha Patel", specialty: "cardiology", rating: 4.8, reviews: 2103, experience: "14 years", available: true, avatar: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=200&h=200&fit=crop", price: 450 },
+                { id: 6, name: "Dr. Arjun Reddy", specialty: "neurology", rating: 4.9, reviews: 1987, experience: "16 years", available: true, avatar: "https://images.unsplash.com/photo-1582750433449-648ed127bb54?w=200&h=200&fit=crop", price: 700 },
+                { id: 7, name: "Dr. Kavita Desai", specialty: "dermatology", rating: 4.8, reviews: 1654, experience: "8 years", available: true, avatar: "https://images.unsplash.com/photo-1551836022-d5d88e9218df?w=200&h=200&fit=crop", price: 350 },
+                { id: 8, name: "Dr. Suresh Nair", specialty: "orthopedics", rating: 4.9, reviews: 2234, experience: "20 years", available: false, avatar: "https://images.unsplash.com/photo-1612531386530-97286d97c2d2?w=200&h=200&fit=crop", price: 800 }
+            ];
+
+            // Load doctors from cloud on mount
+            useEffect(() => {
+                const loadDoctors = async () => {
+                    setLoading(true);
+                    
+                    if (typeof firebaseInitialized !== 'undefined' && firebaseInitialized) {
+                        // Try to fetch from cloud
+                        const cloudDoctors = await CloudDatabase.getDoctors();
+                        
+                        if (cloudDoctors && cloudDoctors.length > 0) {
+                            setDoctors(cloudDoctors);
+                            setCloudConnected(true);
+                            console.log("📥 Loaded", cloudDoctors.length, "doctors from Firebase Cloud");
+                        } else {
+                            // Seed the cloud database with local data
+                            const isEmpty = await CloudDatabase.isCollectionEmpty('doctors');
+                            if (isEmpty) {
+                                console.log("🌱 Seeding cloud database with doctors...");
+                                await CloudDatabase.seedDoctors(localDoctors);
+                                setDoctors(localDoctors);
+                            } else {
+                                setDoctors(localDoctors);
+                            }
+                            setCloudConnected(true);
+                        }
+                    } else {
+                        // Use local data
+                        setDoctors(localDoctors);
+                        setCloudConnected(false);
+                        console.log("📂 Using local doctors data (Firebase not configured)");
+                    }
+                    
+                    setLoading(false);
+                };
+                
+                loadDoctors();
+            }, []);
+
+            const addToast = useCallback((message, type = 'info') => {
+                const id = Date.now();
+                setToasts(prev => [...prev, { id, message, type }]);
+            }, []);
+
+            const removeToast = useCallback((id) => {
+                setToasts(prev => prev.filter(t => t.id !== id));
+            }, []);
+
+            const openSearch = useCallback(() => setIsSearchOpen(true), []);
+            const closeSearch = useCallback(() => setIsSearchOpen(false), []);
+            
+            const openBooking = useCallback((doctor) => {
+                setSelectedDoctor(doctor);
+                setIsBookingOpen(true);
+            }, []);
+            
+            const closeBooking = useCallback(() => {
+                setSelectedDoctor(null);
+                setIsBookingOpen(false);
+            }, []);
+
+            // Toggle favorites
+            const toggleFavorite = useCallback((doctorId) => {
+                setFavorites(prev => {
+                    const newFavorites = prev.includes(doctorId) 
+                        ? prev.filter(id => id !== doctorId)
+                        : [...prev, doctorId];
+                    localStorage.setItem('healthcare-favorites', JSON.stringify(newFavorites));
+                    return newFavorites;
+                });
+            }, []);
+
+            // Open profile modal
+            const openProfile = useCallback((doctor) => {
+                setSelectedDoctor(doctor);
+                setIsProfileOpen(true);
+            }, []);
+
+            const closeProfile = useCallback(() => {
+                setIsProfileOpen(false);
+            }, []);
+
+            // Open message modal
+            const openMessage = useCallback((doctor, appointment) => {
+                setSelectedDoctor(doctor);
+                setSelectedAppointment(appointment);
+                setIsMessageOpen(true);
+            }, []);
+
+            const closeMessage = useCallback(() => {
+                setIsMessageOpen(false);
+                setSelectedAppointment(null);
+            }, []);
+
+            // Toggle notifications panel
+            const toggleNotifications = useCallback(() => {
+                setIsNotificationsOpen(prev => !prev);
+            }, []);
+
+            const clearNotifications = useCallback(() => {
+                setNotifications([]);
+                addToast('All notifications cleared', 'success');
+            }, [addToast]);
+            
+            const addNotification = useCallback((notification) => {
+                setNotifications(prev => [notification, ...prev]);
+            }, []);
+
+            return (
+                <div className="app">
+                    <Header 
+                        onOpenSearch={openSearch} 
+                        onToggleNotifications={toggleNotifications}
+                        notificationCount={notifications.length}
+                        onOpenProfile={() => addToast('Opening user profile...', 'info')}
+                    />
+                    
+                    {/* Notifications Panel */}
+                    <NotificationsPanel
+                        isOpen={isNotificationsOpen}
+                        onClose={() => setIsNotificationsOpen(false)}
+                        notifications={notifications}
+                        onClearAll={clearNotifications}
+                    />
+                    
+                    <main id="main-content" role="main" aria-label="Main content">
+                        <Hero onOpenSearch={openSearch} />
+                        <Appointments 
+                            doctors={doctors}
+                            onOpenMessage={openMessage}
+                            addToast={addToast}
+                        />
+                        <Doctors 
+                            doctors={doctors} 
+                            loading={loading}
+                            onOpenSearch={openSearch} 
+                            onBookAppointment={openBooking}
+                            favorites={favorites}
+                            onToggleFavorite={toggleFavorite}
+                            onOpenProfile={openProfile}
+                            addToast={addToast}
+                        />
+                        <Services />
+                        <Contact addToast={addToast} cloudConnected={cloudConnected} />
+                    </main>
+                    <Footer />
+                    
+                    <SearchModal 
+                        isOpen={isSearchOpen} 
+                        onClose={closeSearch} 
+                        doctors={doctors}
+                        onBookAppointment={openBooking}
+                    />
+                    
+                    {/* Booking Modal */}
+                    <BookingModal
+                        isOpen={isBookingOpen}
+                        onClose={closeBooking}
+                        doctor={selectedDoctor}
+                        addToast={addToast}
+                        cloudConnected={cloudConnected}
+                        addNotification={addNotification}
+                    />
+                    
+                    {/* Profile Modal */}
+                    <ProfileModal
+                        isOpen={isProfileOpen}
+                        onClose={closeProfile}
+                        doctor={selectedDoctor}
+                        onBookAppointment={openBooking}
+                        addToast={addToast}
+                    />
+                    
+                    {/* Message Modal */}
+                    <MessageModal
+                        isOpen={isMessageOpen}
+                        onClose={closeMessage}
+                        doctor={selectedDoctor}
+                        appointment={selectedAppointment}
+                        addToast={addToast}
+                    />
+                    
+                    <ToastContainer toasts={toasts} removeToast={removeToast} />
+                </div>
+            );
+        };
+
+        // Render App
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
